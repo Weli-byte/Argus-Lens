@@ -57,6 +57,14 @@ class GlassBoxTest {
         assertEquals(listOf(0.8, 0.7, 0.6, 0.5, 0.4), f.map { it.conf })
     }
 
+    @Test fun percentIsFlooredAndCappedAt99() {
+        assertEquals(99, GlassBox.percent(0.997))
+        assertEquals(99, GlassBox.percent(1.0))
+        assertEquals(60, GlassBox.percent(0.60))
+        assertEquals(91, GlassBox.percent(0.919))
+        assertEquals("Uçak 99%", GlassBox.judge(det("uçak" to 0.997)).toDetectBox().label)
+    }
+
     @Test fun answerWithoutConfidenceIsTaggedGuess() {
         assertEquals("tahmin", GlassBox.answerTag(null))
         assertNull(GlassBox.answerTag(0.9))

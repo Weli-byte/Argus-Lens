@@ -14,6 +14,7 @@ import glass.core.CompensationProfile
 import glass.core.DrivingLevel
 import glass.core.GlassEngine
 import glass.core.Importance
+import glass.core.LensText
 import glass.core.RawDetection
 import glass.core.SensorSnapshot
 
@@ -22,6 +23,15 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("glass", 0)
 
     var relayUrl by mutableStateOf(prefs.getString("relayUrl", "") ?: "")
+        private set
+    /** Argus Lens sunucusu, ör. http://192.168.1.20:8095 (varsayılan boş). */
+    var lensUrl by mutableStateOf(prefs.getString("lensUrl", "") ?: "")
+        private set
+    var visionBusy by mutableStateOf(false)
+        private set
+    var visionStatus by mutableStateOf("")
+        private set
+    var cameraReady by mutableStateOf(false)
         private set
     var room by mutableStateOf(prefs.getString("room", "") ?: "")
         private set
@@ -54,6 +64,57 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
 
     private val engine: GlassEngine = GlassEngine(transport, executor).also { e ->
         e.onPhoneNotice = { notice(it) }
+    }
+
+    private val lensClient = LensClient()
+    private val camera = CameraCapture(app)
+
+    fun updateLensUrl(url: String) {
+        lensUrl = url.trim()
+        prefs.edit().putString("lensUrl", lensUrl).apply()
+    }
+
+    fun bindCamera(owner: androidx.lifecycle.LifecycleOwner) = camera.bind(owner) { cameraReady = it }
+
+    fun cameraDenied() { visionStatus = "Kamera izni verilmedi. Galeriden fotoğraf seçebilirsiniz." }
+
+    /** Kameradan tek kare -> Argus Lens. */
+    fun captureAndSend() {
+        if (!cameraReady) { notice("Kamera hazır değil. Galeriden fotoğraf seçebilirsiniz."); return }
+        visionBusy = true
+        visionStatus = "Fotoğraf çekiliyor…"
+        camera.takeJpeg { jpeg -> sendFrame(jpeg) }
+    }
+
+    /** Galeriden seçilen fotoğrafın baytları (bellekte) -> 720p -> Argus Lens. */
+    fun sendPicked(raw: ByteArray?) {
+        visionBusy = true
+        sendFrame(raw?.let { FrameCodec.toJpeg720(it) })
+    }
+
+    private fun sendFrame(jpeg: ByteArray?) {
+        if (lensUrl.isBlank()) {
+            visionBusy = false
+            visionStatus = "Ayarlar'da Argus Lens sunucu adresini yazın."
+            return
+        }
+        if (jpeg == null) {
+            visionBusy = false
+            visionStatus = LensText.FAILED
+            engine.onLensResponse(null)
+            sync()
+            return
+        }
+        visionStatus = "Gönderiliyor…"
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        lensClient.describe(lensUrl, jpeg) { body ->
+            // Kare bu noktadan sonra hiçbir yerde tutulmaz (yalnızca bu kapanışta yaşadı).
+            val shown = engine.onLensResponse(body)
+            val ms = android.os.SystemClock.elapsedRealtime() - t0
+            visionStatus = if (shown == null) LensText.FAILED else "$shown nesne · $ms ms"
+            visionBusy = false
+            sync()
+        }
     }
 
     private fun notice(text: String) {

@@ -1,0 +1,78 @@
+package glass.core
+
+import java.io.File
+import java.time.ZoneOffset
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class LensTest {
+    private val sample = """
+        {"objects":[
+          {"name":"kettle","name_en":"kettle","translated":true,"box":[0.1,0.3,0.2,0.3],"conf":0.91},
+          {"name":"fincan","name_en":"cup","translated":true,"box":[0.4,0.5,0.1,0.1],"conf":0.60},
+          {"name":"şişe","name_en":"bottle","translated":true,"box":[0.7,0.4,0.1,0.2],"conf":0.42},
+          {"name":"bozuk","box":[0.1,0.2,0.3],"conf":0.9},
+          {"name":"taşan","box":[0.1,0.2,0.3,1.4],"conf":0.9}
+        ],"ms":820,"model":"florence2","extra":1}
+    """.trimIndent()
+
+    @Test fun parsesAndDropsMalformedBoxes() {
+        val r = LensResult.parse(sample)!!
+        assertEquals(820, r.ms)
+        assertEquals(listOf("kettle", "fincan", "şişe"), r.toRawDetections().map { it.candidates.single().name })
+    }
+
+    @Test fun badBodyIsNull() {
+        assertNull(LensResult.parse("<html>502</html>"))
+        assertNull(LensResult.parse("""{"detail":"Görü modeli şu an hazır değil."}"""))
+    }
+
+    private fun engine(): Pair<GlassEngine, FakeTransport> {
+        val tr = FakeTransport()
+        return GlassEngine(tr, {}, clock = { 12 * 3_600_000L }, zone = ZoneOffset.UTC) to tr
+    }
+
+    @Test fun realResultGoesThroughGlassBoxThreshold() {
+        val (e, tr) = engine()
+        assertEquals(3, e.onLensResponse(sample))
+        val d = tr.sent.filterIsInstance<DetectMsg>().single()
+        assertEquals(listOf("Kettle 91%", "Fincan 60%", "Emin değilim"), d.objects.map { it.label })
+        assertEquals(listOf(false, false, true), d.objects.map { it.dashed })
+        assertTrue(d.objects.none { it.label.contains("şişe") })
+    }
+
+    @Test fun failureShowsSafeSummary() {
+        val (e, tr) = engine()
+        val notices = mutableListOf<String>()
+        e.onPhoneNotice = { notices += it }
+        assertNull(e.onLensResponse(null))
+        assertNull(e.onLensResponse("bozuk"))
+        assertEquals(listOf("Görü alınamadı", "Görü alınamadı"), notices)
+        assertTrue(tr.sent.filterIsInstance<CardMsg>().all { it.title == "Görü alınamadı" })
+        assertTrue(tr.sent.none { it is DetectMsg })
+    }
+}
+
+/**
+ * Kaynak koruması (SPEC 6.6/6.11-1): telefon uygulamasında kareyi diske yazabilecek API'ler kullanılmaz.
+ * Cihazda dizin taraması `app/src/androidTest` altındaki `NoImageFilesTest` ile yapılır.
+ */
+class NoDiskWriteSourceTest {
+    private val forbidden = listOf(
+        "FileOutputStream", "openFileOutput", "OutputFileOptions", "createTempFile",
+        "MediaStore.Images.Media.insert", "cacheDir", "filesDir", "externalCacheDir", "getExternalFilesDir",
+    )
+
+    @Test fun appSourceHasNoFrameDiskWrites() {
+        val src = File("../app/src/main")
+        assertTrue(src.isDirectory, "app kaynağı bulunamadı: ${src.absolutePath}")
+        val hits = src.walkTopDown().filter { it.isFile && it.extension == "kt" }.flatMap { f ->
+            f.readLines().mapIndexedNotNull { i, line ->
+                forbidden.firstOrNull { line.contains(it) }?.let { "${f.name}:${i + 1}: $it" }
+            }
+        }.toList()
+        assertTrue(hits.isEmpty(), "Diske yazma riski: $hits")
+    }
+}

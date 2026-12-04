@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -27,7 +28,7 @@ def judge(det: dict) -> dict:
     best = cands[0]
     gap_ok = len(cands) < 2 or best["conf"] - cands[1]["conf"] >= CFG["glassBoxMinGap"] - 1e-9
     certain = best["conf"] >= CFG["glassBoxThreshold"] - 1e-9 and gap_ok
-    label = f'{best["name"]} {round(best["conf"] * 100)}%' if certain else "Emin değilim"
+    label = f'{best["name"]} {min(99, math.floor(best["conf"] * 100 + 1e-9))}%' if certain else "Emin değilim"
     return {"label": label, "box": det["box"], "conf": best["conf"], "dashed": not certain}
 
 

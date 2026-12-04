@@ -106,6 +106,22 @@ class GlassEngine(
         draw(DetectMsg(comp.visible.map { it.toDetectBox() }))
     }
 
+    /**
+     * Argus Lens cevabı (JSON metni) -> Glass Box -> gözlük. Bozuk cevap ya da ağ hatası (null)
+     * güvenli özet üretir: "Görü alınamadı". Dönüş: gösterilen kutu sayısı, hata ise null.
+     */
+    fun onLensResponse(body: String?, place: String? = null): Int? {
+        val result = body?.let { LensResult.parse(it) }
+        if (result == null) {
+            onPhoneNotice(LensText.FAILED)
+            notify(LensText.FAILED, emptyList(), Importance.NORMAL)
+            return null
+        }
+        val raw = result.toRawDetections()
+        onDetections(raw, place)
+        return minOf(raw.size, cfg.maxBoxesPerFrame)
+    }
+
     // ---------------- Bildirim (Dikkat Bütçesi) ----------------
 
     fun notify(title: String, lines: List<String>, importance: Importance, speakText: String = title): AttentionResult {

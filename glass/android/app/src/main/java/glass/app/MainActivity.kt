@@ -1,6 +1,14 @@
 package glass.app
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -99,8 +107,8 @@ private fun ControlTab(vm: GlassViewModel) {
             if (vm.connected) "Gözlük bağlı · Sürüş: ${vm.driving}" else "Gözlük bağlı değil · Sürüş: ${vm.driving}",
             color = if (vm.connected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Section("Görü") {
-            Button(onClick = vm::sendKitchenDemo) { Text("Mutfak örneğini gönder") }
+        Section("Görü (Argus Lens)") {
+            VisionControls(vm)
         }
         Section("Bildirim (Dikkat Bütçesi)") {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -134,7 +142,43 @@ private fun ControlTab(vm: GlassViewModel) {
 }
 
 @Composable
+private fun VisionControls(vm: GlassViewModel) {
+    val context = LocalContext.current
+    val owner = LocalLifecycleOwner.current
+    var granted by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+    }
+    val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        granted = ok
+        if (!ok) vm.cameraDenied()
+    }
+    LaunchedEffect(granted) { if (granted) vm.bindCamera(owner) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            val bytes = try {
+                context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            } catch (e: Exception) {
+                null
+            }
+            vm.sendPicked(bytes)
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(enabled = !vm.visionBusy, onClick = {
+            if (granted) vm.captureAndSend() else askCamera.launch(Manifest.permission.CAMERA)
+        }) { Text("Fotoğraf çek ve gönder") }
+    }
+    OutlinedButton(enabled = !vm.visionBusy, onClick = {
+        pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }) { Text("Galeriden fotoğraf gönder (test)") }
+    if (vm.visionStatus.isNotEmpty()) Text(vm.visionStatus, style = MaterialTheme.typography.bodySmall)
+    Text("Fotoğraf kaydedilmez; yalnızca tespit için sunucuya gider.", style = MaterialTheme.typography.bodySmall)
+    OutlinedButton(onClick = vm::sendKitchenDemo) { Text("Örnek mutfak sahnesi (sahte veri)") }
+}
+
+@Composable
 private fun SettingsTab(vm: GlassViewModel) {
+    var lens by remember { mutableStateOf(vm.lensUrl) }
     var url by remember { mutableStateOf(vm.relayUrl) }
     var code by remember { mutableStateOf(vm.room) }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
@@ -145,6 +189,10 @@ private fun SettingsTab(vm: GlassViewModel) {
                 Button(onClick = { vm.updateConnection(url, code); vm.connect() }) { Text("Bağlan") }
                 OutlinedButton(onClick = vm::disconnect) { Text("Bağlantıyı kes") }
             }
+        }
+        Section("Argus Lens sunucusu") {
+            OutlinedTextField(lens, { lens = it }, label = { Text("Sunucu adresi (ör. http://192.168.1.20:8095)") }, modifier = Modifier.fillMaxWidth())
+            Button(onClick = { vm.updateLensUrl(lens) }) { Text("Kaydet") }
         }
         Section("Telafi profili") {
             listOf(

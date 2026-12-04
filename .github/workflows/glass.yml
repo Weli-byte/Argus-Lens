@@ -40,6 +40,17 @@ jobs:
       - run: pip install -r requirements.txt -r requirements-dev.txt
       - run: python -m pytest -q tests
 
+  lens-api-tests:
+    name: Görü uç noktası testleri (model olmadan)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r glass/server/requirements-test.txt
+      - run: python -m pytest -q glass/server/tests
+
   android-build:
     name: Android assembleDebug
     # Ayrı iş: başarısız olursa çekirdek ve relay işleri etkilenmez.

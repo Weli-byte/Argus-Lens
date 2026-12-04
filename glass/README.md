@@ -16,10 +16,23 @@ Meta Ray-Ban Display için telefon merkezli, açık ve denetlenebilir yapay zek�
 | `android/app` | Compose telefon uygulaması (`glass.app`): Kumanda / Ayarlar / Günlük sekmeleri, `RelayTransport` |
 | `relay` | FastAPI WebSocket aktarımı: `/ws?room=KOD&role=phone\|glasses`; gözlük simülasyonunu da `/` adresinden sunar |
 | `web` | Gözlük simülasyonu (600x600, HTML/CSS/JS) |
-| `shared` | `config.json` (tüm eşikler), `scenes.json` (örnek sahneler) |
-| `tools` | `fake_phone.py`: Android olmadan simülasyonu sürmek için sahte telefon |
+| `shared` | `config.json` (tüm eşikler), `scenes.json` (örnek sahneler), `labels_tr.json` (nesne adları) |
+| `server` | Görü uç noktası `/glasses/describe` (Florence-2, kare yalnızca bellekte), testleri |
+| `tools` | `fake_phone.py` (sahte telefon), `photo_to_glasses.py`, `latency_report.py` |
+| `docs` | Sprint raporları ve ölçümler |
 
 ## Çalıştırma
+
+**Argus Lens görü sunucusu (Sprint 1)**: Florence-2, GPU varsa CUDA kullanır.
+
+```bash
+# depo kökünden
+GLASS_LENS_PORT=8095 py -3.14 -m glass.server.glasses_api     # POST /glasses/describe, GET /glasses/health
+py -3.14 glass/tools/photo_to_glasses.py --image foto.jpg --room KOD   # gerçek fotoğrafı simülasyona gönder
+py -3.14 glass/tools/latency_report.py --download-coco 30 --relay ws://127.0.0.1:8765   # gecikme raporu
+```
+
+Telefonda Ayarlar → Argus Lens sunucusu: `http://<bilgisayarın IP'si>:8095`. Kumanda → "Fotoğraf çek ve gönder" ya da "Galeriden fotoğraf gönder (test)". Windows'ta araçlarda `localhost` yerine `127.0.0.1` kullanın (IPv6 gecikmesi).
 
 **Gözlük simülasyonu + relay**
 

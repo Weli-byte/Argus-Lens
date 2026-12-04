@@ -2,9 +2,10 @@ package glass.core
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlin.math.roundToInt
+import kotlin.math.floor
 
 private const val EPS = 1e-9
+private val TR_LOCALE = java.util.Locale.forLanguageTag("tr")
 
 @Serializable
 enum class Importance { LOW, NORMAL, HIGH, CRITICAL }
@@ -20,7 +21,7 @@ data class RawDetection(val box: List<Double>, val candidates: List<Candidate>)
 
 data class Judged(val box: List<Double>, val name: String?, val conf: Double, val certain: Boolean) {
     fun toDetectBox(): DetectBox = DetectBox(
-        label = if (certain && name != null) "$name ${(conf * 100).roundToInt()}%" else GlassBox.UNSURE,
+        label = if (certain && name != null) "${name.replaceFirstChar { it.titlecase(TR_LOCALE) }} ${GlassBox.percent(conf)}%" else GlassBox.UNSURE,
         box = box,
         conf = conf,
         dashed = !certain,
@@ -48,6 +49,9 @@ object GlassBox {
     /** Bir kare: her kutuyu yargıla, en fazla `maxBoxesPerFrame` kutu tut (en yüksek güvenliler). */
     fun frame(dets: List<RawDetection>, cfg: GlassConfig = GlassConfig()): List<Judged> =
         dets.map { judge(it, cfg) }.sortedByDescending { it.conf }.take(cfg.maxBoxesPerFrame)
+
+    /** Gösterilen yüzde: aşağı yuvarlanır ve en fazla 99 (fazla iddialı "100%" gösterilmez). */
+    fun percent(conf: Double): Int = minOf(99, floor(conf * 100 + EPS).toInt())
 
     /** Sağlayıcı cevabı güven taşımıyorsa "tahmin" etiketi. */
     fun answerTag(confidence: Double?): String? = if (confidence == null) GUESS_TAG else null

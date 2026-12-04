@@ -20,6 +20,8 @@ cd glass/android && ./gradlew assembleDebug    # SDK: local.properties sdk.dir
 cd glass/relay && .venv/Scripts/python -m pytest -q tests
 cd glass && ./run_demo.sh                      # relay + simülasyon :8765
 python glass/tools/fake_phone.py --room KOD    # sahte telefon
+py -3.14 -m glass.server.glasses_api           # görü sunucusu :8095 (depo kökünden; torch+CUDA Python 3.14'te)
+py -3.14 -m pytest -q glass/server/tests       # görü testleri (GLASS_REAL_MODEL=1 gerçek model)
 ```
 
 Bu makinede: JDK 21 `C:\Users\weli1\AppData\Local\Programs\Eclipse Adoptium\jdk-21.0.5.11-hotspot` (varsayılan `java` 8, JAVA_HOME ayarla), Android SDK `C:\Users\weli1\Android\Sdk`.
@@ -30,3 +32,6 @@ Bu makinede: JDK 21 `C:\Users\weli1\AppData\Local\Programs\Eclipse Adoptium\jdk-
 - `android/app/src/main/java/glass/app/`: `MainActivity` (`GlassApp`), `GlassViewModel`, `GlassTheme`, `RelayTransport`.
 - `relay/relay.py`: odalar, son durum (driving/compensation/scene) yeniden gönderimi, `peer_left` olayı.
 - `web/`: `index.html`, `glass.css`, `glass.js`.
+- `server/`: `glasses_api.py` (router + bağımsız uygulama, multipart bellekte ayrıştırılır), `lens_detector.py` (Florence-2 <OD>, güven = etiket × kutu olasılığı). `main.py`'de tek satırla bağlı.
+- `android/app`: `CameraCapture` (CameraX, bellek içi), `FrameCodec` (<=720p JPEG, bellekte), `LensClient` (6 sn).
+- Windows: `localhost` yerine `127.0.0.1` (IPv6 ~2 sn gecikme).

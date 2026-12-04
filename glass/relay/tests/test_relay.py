@@ -81,3 +81,13 @@ def test_room_removed_when_empty(client):
         assert "TEMP99" in relay.rooms
     assert "TEMP99" not in relay.rooms
     assert client.get("/health").json() == {"ok": True, "rooms": 0}
+
+
+def test_scene_image_not_cached(client):
+    with client.websocket_connect("/ws?room=SCENE1&role=glasses") as g:
+        recv(g)
+        with client.websocket_connect("/ws?room=SCENE1&role=phone") as p:
+            recv(p); recv(g)
+            p.send_text(json.dumps({"type": "scene", "name": "mutfak", "image": "data:image/jpeg;base64,AAAA"}))
+            assert recv(g)["image"].startswith("data:")  # canlı iletilir
+            assert "image" not in relay.rooms["SCENE1"].state["scene"]

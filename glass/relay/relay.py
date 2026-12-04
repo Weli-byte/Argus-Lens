@@ -100,11 +100,13 @@ async def ws_endpoint(ws: WebSocket, room: str = "", role: str = "") -> None:
             if len(text.encode("utf-8")) > MAX_MESSAGE_BYTES:
                 continue
             try:
-                msg_type = json.loads(text).get("type")
+                msg = json.loads(text)
+                msg_type = msg.get("type")
             except (ValueError, AttributeError):
                 continue
             if role == "phone" and msg_type in STATE_TYPES:
-                r.state[msg_type] = text
+                # Sahne zemini (simülasyonda fotoğraf) saklanmaz; yalnızca adı tutulur.
+                r.state[msg_type] = json.dumps({"type": "scene", "name": msg.get("name", "")}) if msg_type == "scene" else text
             await _safe_send(r.peer_of(role), text)
     except WebSocketDisconnect:
         pass

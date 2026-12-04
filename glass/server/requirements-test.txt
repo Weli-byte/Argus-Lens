@@ -1,0 +1,6 @@
+# Görü uç noktası testleri (model gerekmez; gerçek model testi GLASS_REAL_MODEL=1 ile açılır)
+fastapi>=0.110
+httpx>=0.27
+python-multipart>=0.0.9
+pillow>=10
+pytest>=8

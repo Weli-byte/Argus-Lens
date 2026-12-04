@@ -131,14 +131,15 @@ function drawBoxes(objects) {
     svg.appendChild(r);
     const label = o.label;
     const tw = label.length * 11 + 12;
-    const ly = Math.max(0, y - 30);
+    const ly = y >= 30 ? y - 30 : Math.min(570, y + h + 2); // üstte yer yoksa kutunun altına
+    const lx = Math.max(0, Math.min(x, 600 - tw));          // sağ kenardan taşmasın
     const bg = document.createElementNS(NS, "rect");
     bg.setAttribute("class", "label-bg");
-    bg.setAttribute("x", x); bg.setAttribute("y", ly);
+    bg.setAttribute("x", lx); bg.setAttribute("y", ly);
     bg.setAttribute("width", tw); bg.setAttribute("height", 28); bg.setAttribute("rx", 4);
     svg.appendChild(bg);
     const t = document.createElementNS(NS, "text");
-    t.setAttribute("x", x + 6); t.setAttribute("y", ly + 21);
+    t.setAttribute("x", lx + 6); t.setAttribute("y", ly + 21);
     t.textContent = label;
     svg.appendChild(t);
   }
