@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Argus Glass · Gözlük simülasyonu</title>
+  <link rel="stylesheet" href="glass.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Argus Glass <span>gözlük simülasyonu</span></h1>
+      <p id="status" role="status">Bağlanıyor…</p>
+    </header>
+
+    <!-- 600x600 ekran: SPEC 6.12 -->
+    <section id="display" aria-label="Gözlük ekranı" data-level="L0" data-profile="off">
+      <div id="scene"></div>
+      <svg id="boxes" viewBox="0 0 600 600" aria-hidden="true"></svg>
+      <div id="edge-left" class="edge" aria-hidden="true">◀</div>
+      <div id="edge-right" class="edge" aria-hidden="true">▶</div>
+      <div id="card" hidden>
+        <div id="card-title"></div>
+        <ol id="card-lines"></ol>
+        <div id="card-countdown"></div>
+      </div>
+      <div id="pairing">
+        <div>Oda kodu</div>
+        <div id="room-code">——</div>
+        <div class="hint">Telefonda Ayarlar → Oda kodu</div>
+      </div>
+      <div id="level-badge"></div>
+    </section>
+
+    <section id="controls" aria-label="Bileklik">
+      <button id="btn-pinch" type="button">Pinch <kbd>P</kbd></button>
+      <button id="btn-double" type="button">Çift pinch <kbd>D</kbd></button>
+      <button id="btn-audio" type="button">Sesi aç</button>
+    </section>
+
+    <section id="log-wrap">
+      <h2>Gelen mesajlar</h2>
+      <ol id="log"></ol>
+    </section>
+  </main>
+  <script src="glass.js"></script>
+</body>
+</html>

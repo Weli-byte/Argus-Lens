@@ -1,0 +1,33 @@
+{
+  "_aciklama": "Ortak sahne verisi (Sprint 0). Sprint 1'de gerçek tespit bunun yerini alır. Kutular [x, y, w, h], 0-1 arası.",
+  "scenes": [
+    {
+      "id": "mutfak",
+      "name": "Mutfak",
+      "place": "mutfakta",
+      "detections": [
+        { "box": [0.10, 0.30, 0.25, 0.35], "candidates": [{ "name": "Kettle", "conf": 0.91 }] },
+        { "box": [0.45, 0.50, 0.15, 0.20], "candidates": [{ "name": "Fincan", "conf": 0.78 }] },
+        { "box": [0.70, 0.35, 0.15, 0.25], "candidates": [{ "name": "Şişe", "conf": 0.52 }, { "name": "Vazo", "conf": 0.48 }] }
+      ]
+    },
+    {
+      "id": "masa",
+      "name": "Çalışma masası",
+      "place": "masada",
+      "detections": [
+        { "box": [0.55, 0.60, 0.12, 0.08], "candidates": [{ "name": "Anahtar", "conf": 0.66 }] },
+        { "box": [0.20, 0.30, 0.40, 0.30], "candidates": [{ "name": "Dizüstü bilgisayar", "conf": 0.94 }] }
+      ]
+    },
+    {
+      "id": "sokak",
+      "name": "Sokak",
+      "place": "sokakta",
+      "detections": [
+        { "box": [0.80, 0.40, 0.18, 0.30], "candidates": [{ "name": "Bisiklet", "conf": 0.88 }] },
+        { "box": [0.40, 0.35, 0.20, 0.40], "candidates": [{ "name": "Yaya", "conf": 0.83 }] }
+      ]
+    }
+  ]
+}

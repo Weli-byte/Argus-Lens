@@ -1,0 +1,53 @@
+package glass.core
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/**
+ * Tüm sayısal kurallar burada (SPEC 6: "sayılar ayar dosyasında tutulur, kodun içine gömülmez").
+ * Varsayılanlar SPEC'teki başlangıç değerleridir; `glass/shared/config.json` ile ezilebilir.
+ */
+@Serializable
+data class GlassConfig(
+    // 6.1 Glass Box
+    val glassBoxThreshold: Double = 0.60,
+    val glassBoxMinGap: Double = 0.10,
+    // 6.3 Sürüş
+    val walkingSpeedKmh: Double = 7.0,
+    val fastVehicleSpeedKmh: Double = 30.0,
+    val drivingDowngradeHoldMs: Long = 10_000,
+    /** L2'de sesle iletilecek en düşük önem; altı ertelenir. */
+    val l2MinAudioImportance: Importance = Importance.HIGH,
+    // 6.2 Dikkat Bütçesi
+    val maxScreenOnsPerHour: Int = 6,
+    val nightStartHour: Int = 23,
+    val nightEndHour: Int = 7,
+    val deferSummaryMaxItems: Int = 3,
+    // 6.4 Onay
+    val consentTimeoutS: Int = 20,
+    // 6.5 Telafi
+    val tunnelCenterMin: Double = 0.25,
+    val tunnelCenterMax: Double = 0.75,
+    val earconCooldownMs: Long = 3_000,
+    val nearBoxArea: Double = 0.25,
+    // 6.6 Lens Belleği
+    val lensMemoryTtlMs: Long = 24L * 60 * 60 * 1000,
+    // 6.8 Sağlayıcılar
+    val providerTimeoutMs: Long = 8_000,
+    val defaultModels: Map<String, String> = mapOf(
+        "openai" to "gpt-4o-mini",
+        "gemini" to "gemini-2.0-flash",
+        "claude" to "claude-haiku-5-5",
+    ),
+    // 6.12 Ekran
+    val maxCardLines: Int = 3,
+    val maxLineChars: Int = 28,
+    val walkingMaxCardLines: Int = 1,
+    val maxBoxesPerFrame: Int = 5,
+    val infoCardMs: Long = 4_000,
+) {
+    companion object {
+        private val json = Json { ignoreUnknownKeys = true }
+        fun fromJson(text: String): GlassConfig = json.decodeFromString(serializer(), text)
+    }
+}

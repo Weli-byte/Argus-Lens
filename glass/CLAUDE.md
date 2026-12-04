@@ -1,0 +1,32 @@
+# Argus Glass — Claude Code notları
+
+Şartname: `glass/SPEC.md`. Her sprint istemi "SPEC.md'nin ilgili bölümünü oku" ile başlar. Plan yaz → onay bekle → küçük dilimler → testleri çalıştır, çıktıyı göster, denenmeyenleri "denenmedi" diye yaz.
+
+## Değişmez kurallar
+
+- Mevcut Argus Lens dosyalarına (deponun `glass/` dışı) dokunma; yalnızca `glass/` ve `.github/workflows/glass.yml` eklenir/değişir. İstisna yalnızca sprint isteminde açıkça yazıyorsa (ör. S1: `glasses_api.py` bir satırla bağlanır).
+- Karar telefonda (`glass.core`). Gözlük/simülasyon yalnızca çizer, ses çalar, girdi toplar.
+- Tüm sayılar `GlassConfig` + `glass/shared/config.json` içinde; ikisi eşit kalmalı (`ConfigFileTest`).
+- Çizim mesajları (`DrawMsg`: detect, card, consent) yalnızca `GlassEngine.draw()` üzerinden; L2/L3'te gönderilmez. Simülasyon da L2/L3'te çizmez, `blocked` döner.
+- Sonuçlu eylem yalnızca `ConsentManager` üzerinden çalışır; `ActionCard` yalnızca `Action.toCard()` ile doğar.
+- Kare/ses diske yazılmaz; API anahtarı (`ApiKey`) günlüğe/ekrana yazılmaz.
+- Görünür metinler Türkçe; tıbbi ya da kaza önleme vaadi yok.
+
+## Komutlar
+
+```bash
+cd glass/android && ./core/run_tests.sh        # çekirdek (GLASS_CORE_ONLY=1, SDK gerekmez)
+cd glass/android && ./gradlew assembleDebug    # SDK: local.properties sdk.dir
+cd glass/relay && .venv/Scripts/python -m pytest -q tests
+cd glass && ./run_demo.sh                      # relay + simülasyon :8765
+python glass/tools/fake_phone.py --room KOD    # sahte telefon
+```
+
+Bu makinede: JDK 21 `C:\Users\weli1\AppData\Local\Programs\Eclipse Adoptium\jdk-21.0.5.11-hotspot` (varsayılan `java` 8, JAVA_HOME ayarla), Android SDK `C:\Users\weli1\Android\Sdk`.
+
+## Yapı
+
+- `android/core/src/main/kotlin/glass/core/`: `Config.kt`, `Protocol.kt` (mesajlar, `Transport`, `FakeTransport`), `Policies.kt` (GlassBox, DrivingPolicy, DrivingLevelTracker, AttentionBudget, CardFormatter), `Features.kt` (Action, ConsentManager, AuditLog, Compensation, LensMemory), `Providers.kt` (ApiKey, ProviderRouter, DemoProvider), `GlassEngine.kt`.
+- `android/app/src/main/java/glass/app/`: `MainActivity` (`GlassApp`), `GlassViewModel`, `GlassTheme`, `RelayTransport`.
+- `relay/relay.py`: odalar, son durum (driving/compensation/scene) yeniden gönderimi, `peer_left` olayı.
+- `web/`: `index.html`, `glass.css`, `glass.js`.

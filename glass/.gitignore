@@ -1,0 +1,12 @@
+# Argus Glass (kök .gitignore'a dokunmadan eklenir)
+.env
+.env.*
+local.properties
+*.keystore
+*.jks
+build/
+.gradle/
+.kotlin/
+.venv/
+__pycache__/
+.pytest_cache/

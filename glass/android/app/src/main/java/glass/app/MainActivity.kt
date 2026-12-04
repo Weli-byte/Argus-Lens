@@ -1,0 +1,189 @@
+package glass.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import glass.core.CompensationProfile
+import glass.core.Importance
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { GlassTheme { GlassApp() } }
+    }
+}
+
+@Composable
+fun GlassApp(vm: GlassViewModel = viewModel()) {
+    var tab by remember { mutableIntStateOf(0) }
+    // Histerezis, onay zaman aşımı ve ertelenen özet için saniyelik tik.
+    LaunchedEffect(Unit) {
+        while (true) { delay(1_000); vm.tick() }
+    }
+    Scaffold(containerColor = MaterialTheme.colorScheme.background) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize()) {
+            Text(
+                "Argus Glass",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(16.dp),
+            )
+            TabRow(selectedTabIndex = tab) {
+                listOf("Kumanda", "Ayarlar", "Günlük").forEachIndexed { i, t ->
+                    Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) })
+                }
+            }
+            when (tab) {
+                0 -> ControlTab(vm)
+                1 -> SettingsTab(vm)
+                else -> LogTab(vm)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Section(title: String, content: @Composable () -> Unit) {
+    Card(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun ControlTab(vm: GlassViewModel) {
+    var question by remember { mutableStateOf("") }
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+        Text(
+            if (vm.connected) "Gözlük bağlı · Sürüş: ${vm.driving}" else "Gözlük bağlı değil · Sürüş: ${vm.driving}",
+            color = if (vm.connected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Section("Görü") {
+            Button(onClick = vm::sendKitchenDemo) { Text("Mutfak örneğini gönder") }
+        }
+        Section("Bildirim (Dikkat Bütçesi)") {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(Importance.LOW to "Düşük", Importance.NORMAL to "Normal", Importance.HIGH to "Yüksek", Importance.CRITICAL to "Kritik")
+                    .forEach { (imp, label) -> OutlinedButton(onClick = { vm.sendNotification(imp) }) { Text(label) } }
+            }
+        }
+        Section("Onaylı eylem") {
+            Button(onClick = vm::requestMailDraft) { Text("Hocaya planı gönder (onay kartı)") }
+            Text("Gözlükte pinch = onay, çift pinch = ret, 20 sn = ret.", style = MaterialTheme.typography.bodySmall)
+        }
+        Section("Fısılda-Sor") {
+            OutlinedTextField(question, { question = it }, label = { Text("Soru") }, modifier = Modifier.fillMaxWidth())
+            Button(onClick = { vm.ask(question) }) { Text("Sor") }
+            if (vm.lastAnswer.isNotEmpty()) Text(vm.lastAnswer)
+        }
+        Section("Bağlam (elle)") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Switch(vm.inVehicle, { vm.setSensors(vehicle = it) }); Spacer(Modifier.padding(4.dp)); Text("Araçtayım")
+            }
+            Text("Hız: ${vm.speedKmh.toInt()} km/s")
+            Slider(vm.speedKmh, { vm.setSensors(speed = it) }, valueRange = 0f..120f)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Switch(vm.inMeeting, { vm.setSensors(meeting = it) }); Spacer(Modifier.padding(4.dp)); Text("Toplantıdayım")
+            }
+        }
+        if (vm.notices.isNotEmpty()) Section("Bildirimler") {
+            vm.notices.take(5).forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+        }
+    }
+}
+
+@Composable
+private fun SettingsTab(vm: GlassViewModel) {
+    var url by remember { mutableStateOf(vm.relayUrl) }
+    var code by remember { mutableStateOf(vm.room) }
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+        Section("Gözlük simülasyonu (aktarım)") {
+            OutlinedTextField(url, { url = it }, label = { Text("Aktarım adresi (ör. ws://192.168.1.20:8765)") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(code, { code = it }, label = { Text("Oda kodu") }, modifier = Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { vm.updateConnection(url, code); vm.connect() }) { Text("Bağlan") }
+                OutlinedButton(onClick = vm::disconnect) { Text("Bağlantıyı kes") }
+            }
+        }
+        Section("Telafi profili") {
+            listOf(
+                CompensationProfile.OFF to "Kapalı",
+                CompensationProfile.TUNNEL to "Tünel görüş (kenardakiler sesle)",
+                CompensationProfile.LOWCONTRAST to "Düşük kontrast (büyük yazı, kalın çerçeve)",
+            ).forEach { (p, label) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(vm.profile == p, { vm.setCompensation(p) }); Text(label)
+                }
+            }
+            Text(
+                "Telafi modu bir erişilebilirlik yardımıdır; tıbbi tedavi ya da tanı değildir.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        Section("Sürüş") {
+            Text(
+                "Sürüşte ekran kapanır ve yalnızca önemli sesler iletilir. Amaç dikkat dağınıklığını azaltmaktır; " +
+                    "kaza önleme vaadi yoktur.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LogTab(vm: GlassViewModel) {
+    val fmt = remember { SimpleDateFormat("HH:mm:ss", Locale.forLanguageTag("tr")) }
+    Column(Modifier.padding(16.dp)) {
+        Text("Bugün ekran açık süresi: ${vm.screenOnMsToday / 1000} sn")
+        Spacer(Modifier.height(8.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            items(vm.auditEntries) { e ->
+                Text(
+                    "${fmt.format(Date(e.timeMs))}  ${e.kind}  ${e.decision}  ${e.summary}" + (e.how?.let { "  ($it)" } ?: ""),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+    }
+}

@@ -1,0 +1,5 @@
+# Linux CI ve kabuk betikleri için LF zorunlu
+*.sh text eol=lf
+android/gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary
