@@ -53,7 +53,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - uses: android-actions/setup-android@v3
+      # ubuntu-latest Android SDK ile gelir (ANDROID_HOME); eksik platformu AGP indirir.
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
