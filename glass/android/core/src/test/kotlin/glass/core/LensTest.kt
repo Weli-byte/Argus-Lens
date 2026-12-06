@@ -76,3 +76,33 @@ class NoDiskWriteSourceTest {
         assertTrue(hits.isEmpty(), "Diske yazma riski: $hits")
     }
 }
+
+class WerTest {
+    @Test fun basics() {
+        assertEquals(0.0, Wer.compute("Anahtarım nerede?", "anahtarım nerede"))
+        assertEquals(0.25, Wer.compute("bir iki üç dört", "bir iki dört"))
+        assertEquals(1.0, Wer.compute("bir iki", "bir iki üç dört"))
+        assertEquals("istanbul'a ığdır", Wer.normalize("İSTANBUL'a, IĞDIR!"))
+    }
+
+    @Test fun sentencesMatchSharedFile() {
+        val file = File("../../shared/wer_sentences_tr.txt").readLines(Charsets.UTF_8)
+            .map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
+        assertEquals(file, Wer.SENTENCES)
+    }
+}
+
+class BenchTest {
+    private class Echo(override val id: String, override val available: Boolean = true) : AiProvider {
+        override fun ask(question: String, context: AskContext) = ProviderAnswer("Cevap: ${question.take(10)}", id)
+    }
+
+    @Test fun runsEveryQuestionPerAvailableProvider() {
+        var t = 0L
+        val rows = ProviderBench.run(listOf(Echo("a"), Echo("b", available = false), Echo("c")), clock = { t += 5; t })
+        assertEquals(20, ProviderBench.QUESTIONS.size)
+        assertEquals(40, rows.size)
+        assertEquals(setOf("a", "c"), rows.map { it.providerId }.toSet())
+        assertTrue(rows.all { it.ms == 5L && it.error == null && it.lines.isNotEmpty() })
+    }
+}

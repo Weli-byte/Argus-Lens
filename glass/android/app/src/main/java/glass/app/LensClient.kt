@@ -22,7 +22,29 @@ class LensClient {
     private val client = OkHttpClient.Builder()
         .callTimeout(6, TimeUnit.SECONDS)
         .build()
+    private val sttClient = client.newBuilder().callTimeout(15, TimeUnit.SECONDS).build()
     private val main = Handler(Looper.getMainLooper())
+
+    /** Sunucuda Whisper: WAV baytları -> JSON {"text": ...}; hata ise null. Ses istekten sonra tutulmaz. */
+    fun transcribe(baseUrl: String, wav: ByteArray, onResult: (String?) -> Unit) {
+        val url = baseUrl.trim().trimEnd('/') + "/glasses/transcribe"
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("audio", "soru.wav", wav.toRequestBody("audio/wav".toMediaType()))
+            .build()
+        val request = try {
+            Request.Builder().url(url).post(body).build()
+        } catch (e: IllegalArgumentException) {
+            main.post { onResult(null) }
+            return
+        }
+        sttClient.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) { main.post { onResult(null) } }
+            override fun onResponse(call: Call, response: Response) {
+                val text = response.use { if (it.isSuccessful) it.body?.string() else null }
+                main.post { onResult(text) }
+            }
+        })
+    }
 
     fun describe(baseUrl: String, jpeg: ByteArray, onResult: (String?) -> Unit) {
         val url = baseUrl.trim().trimEnd('/') + "/glasses/describe"

@@ -24,7 +24,7 @@ from pathlib import Path
 from fastapi import APIRouter, FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 
-from glass.server import lens_detector
+from glass.server import lens_detector, stt
 
 logger = logging.getLogger("glass.api")
 
@@ -34,6 +34,8 @@ _LABELS: dict[str, str] = json.loads(LABELS_PATH.read_text(encoding="utf-8"))["l
 
 # Testlerde sahte dedektörle değiştirilir.
 detect_fn = lens_detector.timed_detect
+transcribe_fn = stt.transcribe
+MAX_AUDIO_BYTES = 2 * 1024 * 1024  # ~1 dk sıkıştırılmış ses
 
 router = APIRouter(prefix="/glasses", tags=["glasses"])
 
@@ -45,17 +47,17 @@ def translate(name_en: str) -> tuple[str, bool]:
     return name_en, False
 
 
-async def _read_limited(request: Request) -> bytes:
+async def _read_limited(request: Request, limit: int = MAX_BYTES, what: str = "Fotoğraf") -> bytes:
     buf = bytearray()
     async for chunk in request.stream():
         buf += chunk
-        if len(buf) > MAX_BYTES:
-            raise HTTPException(413, "Fotoğraf çok büyük (en fazla 4 MB).")
+        if len(buf) > limit:
+            raise HTTPException(413, f"{what} çok büyük (en fazla {limit // (1024 * 1024)} MB).")
     return bytes(buf)
 
 
-def _image_from_multipart(body: bytes, content_type: str) -> bytes | None:
-    """multipart gövdesini tamamen bellekte ayrıştırır; "image" alanını (yoksa ilk dosyayı) döner."""
+def _image_from_multipart(body: bytes, content_type: str, field: bytes = b"image") -> bytes | None:
+    """multipart gövdesini tamamen bellekte ayrıştırır; istenen alanı (yoksa ilk dosyayı) döner."""
     from python_multipart.multipart import MultipartParser, parse_options_header
 
     _, params = parse_options_header(content_type)
@@ -99,7 +101,7 @@ def _image_from_multipart(body: bytes, content_type: str) -> bytes | None:
     for p in parts:
         disp = p["headers"].get(b"content-disposition", b"")
         _, dparams = parse_options_header(disp)
-        if dparams.get(b"name") == b"image":
+        if dparams.get(b"name") == field:
             chosen = p
             break
         if chosen is None and b"filename" in dparams:
@@ -110,7 +112,33 @@ def _image_from_multipart(body: bytes, content_type: str) -> bytes | None:
 @router.get("/health")
 def health() -> dict:
     d = lens_detector._detector
-    return {"ready": bool(d and d._pipe), "device": d.device if d else "?"}
+    return {"ready": bool(d and d._pipe), "device": d.device if d else "?", "stt_ready": bool(stt._stt and stt._stt.ready)}
+
+
+@router.post("/transcribe")
+async def transcribe(request: Request) -> dict:
+    """Ses (multipart alan "audio" ya da gövdede audio/*) -> Türkçe metin. Ses diske ve günlüğe yazılmaz."""
+    ctype = request.headers.get("content-type", "")
+    body = await _read_limited(request, MAX_AUDIO_BYTES, "Ses kaydı")
+    if ctype.startswith("multipart/form-data"):
+        data = _image_from_multipart(body, ctype, field=b"audio")
+    elif ctype.startswith("audio/") or ctype == "application/octet-stream":
+        data = body
+    else:
+        raise HTTPException(415, "Ses kaydı bekleniyor (multipart alan adı: audio).")
+    del body
+    if not data:
+        raise HTTPException(400, "İstekte ses bulunamadı.")
+    try:
+        text, ms, seconds = await run_in_threadpool(transcribe_fn, data)
+    except stt.AudioDecodeError:
+        raise HTTPException(400, "Ses kaydı okunamadı.")
+    except stt.SttUnavailable:
+        raise HTTPException(503, "Konuşma tanıma şu an hazır değil.")
+    finally:
+        data = None
+    logger.info("transcribe: %.1f sn ses, %d ms", seconds, ms)  # metin günlüğe yazılmaz
+    return {"text": text, "ms": ms, "seconds": seconds, "model": stt.DEFAULT_MODEL}
 
 
 @router.post("/describe")

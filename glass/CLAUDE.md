@@ -35,3 +35,5 @@ Bu makinede: JDK 21 `C:\Users\weli1\AppData\Local\Programs\Eclipse Adoptium\jdk-
 - `server/`: `glasses_api.py` (router + bağımsız uygulama, multipart bellekte ayrıştırılır), `lens_detector.py` (Florence-2 <OD>, güven = etiket × kutu olasılığı). `main.py`'de tek satırla bağlı.
 - `android/app`: `CameraCapture` (CameraX, bellek içi), `FrameCodec` (<=720p JPEG, bellekte), `LensClient` (6 sn).
 - Windows: `localhost` yerine `127.0.0.1` (IPv6 ~2 sn gecikme).
+- S2: `HttpProviders.kt` (Gemini/OpenAI/Claude biçimleri, `HttpPort` ile ağdan bağımsız; anahtar yalnızca başlıkta), `ProviderRouter.askForCard` (3 satır: sığdır → kaydır → bir kez özetlet → kes), `GlassEngine.micAllowed` + rızalı mod (`Action.EnableListening`, pinch ile), `Wer.kt`/`tools/wer.py`. Uygulama: `SecretStore` (Keystore AES-GCM), `OkHttpPort`, `PhoneStt`, `MemoryRecorder` (bellekte WAV), `AiUi.kt`. Sunucu: `server/stt.py` (ffmpeg boru + Whisper), `/glasses/transcribe`.
+- Canlı Gemini testi `GEMINI_API_KEY` ortam değişkeniyle çalışır (`GeminiLiveTest`); anahtar asla yazdırılmaz. `gemini-2.0-flash` kapandı; varsayılan `gemini-3.6-flash` + `thinkingLevel: MINIMAL`.

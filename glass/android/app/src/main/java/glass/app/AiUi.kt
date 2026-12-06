@@ -1,0 +1,159 @@
+package glass.app
+
+import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import glass.core.Wer
+
+/** Mikrofon izni: yalnızca kullanıcı düğmeye bastığında istenir. */
+@Composable
+private fun rememberMicPermission(onGranted: () -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) onGranted() }
+    return {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) onGranted()
+        else launcher.launch(Manifest.permission.RECORD_AUDIO)
+    }
+}
+
+@Composable
+fun WhisperAskControls(vm: GlassViewModel) {
+    var question by remember { mutableStateOf("") }
+    var recording by remember { mutableStateOf(false) }
+    val speak = rememberMicPermission {
+        if (vm.sttMethod == "sunucu" && recording) { vm.finishVoiceQuestion(); recording = false }
+        else { vm.startVoiceQuestion(); recording = vm.sttMethod == "sunucu" && vm.recording }
+    }
+    Button(enabled = !vm.askBusy, onClick = speak) {
+        Text(if (recording) "Bitir ve sor" else "Sesle sor (${vm.sttMethod})")
+    }
+    if (vm.voiceStatus.isNotEmpty()) Text(vm.voiceStatus, style = MaterialTheme.typography.bodySmall)
+    OutlinedTextField(question, { question = it }, label = { Text("ya da yazın") }, modifier = Modifier.fillMaxWidth())
+    OutlinedButton(enabled = !vm.askBusy, onClick = { vm.ask(question) }) { Text(if (vm.askBusy) "Soruluyor…" else "Sor") }
+    if (vm.lastAnswer.isNotEmpty()) Text(vm.lastAnswer)
+    Text("Ses kaydedilmez; yalnızca soru metni sağlayıcıya gider.", style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
+fun ListeningModeControls(vm: GlassViewModel) {
+    Text(
+        if (vm.listeningMode) "Rızalı mod AÇIK: yanınızdakilerin sesi de işlenebilir."
+        else "Rızalı mod kapalı: yalnızca sizin sorduğunuz sorular dinlenir.",
+        color = if (vm.listeningMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(enabled = !vm.listeningMode, onClick = vm::requestListeningMode) { Text("Aç (gözlükte onay)") }
+        OutlinedButton(enabled = vm.listeningMode, onClick = vm::stopListeningMode) { Text("Kapat") }
+    }
+    Text("Açmadan önce yanınızdakilere bilgi verin. Gözlükte pinch olmadan açılmaz.", style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
+fun AiSettings(vm: GlassViewModel) {
+    Text("Sağlayıcı")
+    listOf("otomatik" to "Otomatik (sırayla dene)", "gemini" to "Gemini", "openai" to "OpenAI", "claude" to "Claude").forEach { (id, label) ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(vm.providerChoice == id, { vm.setProvider(id) }); Text(label)
+        }
+    }
+    GlassViewModel.PROVIDERS.forEach { id -> KeyField(vm, id) }
+    var model by remember { mutableStateOf(vm.geminiModel) }
+    OutlinedTextField(model, { model = it }, label = { Text("Gemini modeli") }, modifier = Modifier.fillMaxWidth())
+    OutlinedButton(onClick = { vm.updateGeminiModel(model) }) { Text("Modeli kaydet") }
+    Text(
+        "Anahtar telefonda şifreli saklanır, ekranda ve günlükte gösterilmez. Anahtar yoksa demo cevabı verilir.",
+        style = MaterialTheme.typography.bodySmall,
+    )
+}
+
+@Composable
+private fun KeyField(vm: GlassViewModel, id: String) {
+    var value by remember { mutableStateOf("") }
+    val saved = vm.keysSaved[id] == true
+    val name = when (id) { "gemini" -> "Gemini"; "openai" -> "OpenAI"; else -> "Claude" }
+    OutlinedTextField(
+        value, { value = it },
+        label = { Text("$name API anahtarı" + if (saved) " (kayıtlı)" else "") },
+        visualTransformation = PasswordVisualTransformation(),
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(enabled = value.isNotBlank(), onClick = { vm.saveKey(id, value); value = "" }) { Text("Kaydet") }
+        if (saved) OutlinedButton(onClick = { vm.saveKey(id, "") }) { Text("Sil") }
+    }
+}
+
+@Composable
+fun SpeechSettings(vm: GlassViewModel) {
+    listOf("telefon" to "Telefonda tanıma (Android)", "sunucu" to "Sunucuda tanıma (Whisper)").forEach { (id, label) ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(vm.sttMethod == id, { vm.setStt(id) }); Text(label)
+        }
+    }
+    var note by remember { mutableStateOf(vm.profileNote) }
+    OutlinedTextField(
+        note, { note = it },
+        label = { Text("Kişisel not (isteğe bağlı, ör. 'Öğrenciyim, adım Veli')") },
+        modifier = Modifier.fillMaxWidth(),
+    )
+    OutlinedButton(onClick = { vm.updateProfileNote(note) }) { Text("Notu kaydet") }
+    Text("Not yalnızca telefonda durur ve soruyla birlikte sağlayıcıya gönderilir.", style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
+fun BenchTool(vm: GlassViewModel) {
+    Button(enabled = !vm.benchRunning, onClick = vm::runBench) { Text(if (vm.benchRunning) "Çalışıyor…" else "20 soruyu karşılaştır") }
+    vm.benchRows.takeLast(40).forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+}
+
+@Composable
+fun WerTool(vm: GlassViewModel) {
+    val context = LocalContext.current
+    val i = vm.werIndex
+    Text("${i + 1}/20: ${Wer.SENTENCES[i]}", style = MaterialTheme.typography.titleSmall)
+    val phone = rememberMicPermission { vm.werSpeak("telefon") }
+    val server = rememberMicPermission { vm.werSpeak("sunucu") }
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutlinedButton(onClick = phone) { Text("Telefon") }
+        OutlinedButton(onClick = server) { Text("Sunucu (bas/bitir)") }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutlinedButton(onClick = { vm.werMove(-1) }) { Text("Önceki") }
+        OutlinedButton(onClick = { vm.werMove(1) }) { Text("Sonraki") }
+    }
+    listOf("telefon", "sunucu").forEach { m -> vm.werResults["$m:$i"]?.let { Text("$m: $it", style = MaterialTheme.typography.bodySmall) } }
+    Text(vm.werSummary())
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf("telefon", "sunucu").forEach { m ->
+            OutlinedButton(onClick = {
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("wer", vm.werExportJson(m)))
+            }) { Text("$m sonuçlarını kopyala") }
+        }
+    }
+}

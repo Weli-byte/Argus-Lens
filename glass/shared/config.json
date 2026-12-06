@@ -1,6 +1,6 @@
 {
-  "glassBoxThreshold": 0.60,
-  "glassBoxMinGap": 0.10,
+  "glassBoxThreshold": 0.6,
+  "glassBoxMinGap": 0.1,
   "walkingSpeedKmh": 7.0,
   "fastVehicleSpeedKmh": 30.0,
   "drivingDowngradeHoldMs": 10000,
@@ -16,7 +16,13 @@
   "nearBoxArea": 0.25,
   "lensMemoryTtlMs": 86400000,
   "providerTimeoutMs": 8000,
-  "defaultModels": { "openai": "gpt-4o-mini", "gemini": "gemini-2.0-flash", "claude": "claude-haiku-5-5" },
+  "defaultModels": {
+    "openai": "gpt-4o-mini",
+    "gemini": "gemini-3.6-flash",
+    "claude": "claude-haiku-5-5"
+  },
+  "geminiThinkingLevel": "MINIMAL",
+  "providerMaxTokens": 512,
   "maxCardLines": 3,
   "maxLineChars": 28,
   "walkingMaxCardLines": 1,

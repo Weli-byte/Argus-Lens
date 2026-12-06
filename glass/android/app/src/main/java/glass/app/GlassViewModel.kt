@@ -2,7 +2,10 @@ package glass.app
 
 import android.app.Application
 import androidx.compose.runtime.getValue
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -17,6 +20,23 @@ import glass.core.Importance
 import glass.core.LensText
 import glass.core.RawDetection
 import glass.core.SensorSnapshot
+import glass.core.AiProvider
+import glass.core.ClaudeFormat
+import glass.core.GeminiFormat
+import glass.core.HttpAiProvider
+import glass.core.MicPurpose
+import glass.core.OpenAiFormat
+import glass.core.ProviderBench
+import glass.core.ProviderFormat
+import glass.core.Wer
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import java.util.concurrent.Executors
 
 /** Telefon arayüzünün durumu. Kararlar `GlassEngine`'de; burası yalnızca bağlar. */
 class GlassViewModel(app: Application) : AndroidViewModel(app) {
@@ -123,6 +143,7 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun sync() {
+        listeningMode = engine.listeningMode
         driving = engine.driving
         screenOnMsToday = engine.screenOnMsToday
         val all = engine.audit.all()
@@ -186,14 +207,228 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
         sync()
     }
 
-    /** Sprint 0'da yalnızca DemoProvider var (anında döner). Gerçek ağ çağrısı gelince (S2) arka plana alınacak. */
+    // =====================================================================
+    // Sprint 2: yapay zekâ sağlayıcıları, Fısılda-Sor, rızalı mod
+    // =====================================================================
+
+    private val secrets = SecretStore(app)
+    private val http = OkHttpPort()
+    private val background = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+    private val phoneStt = PhoneStt(app)
+    private val recorder = MemoryRecorder()
+
+    /** "otomatik" | "gemini" | "openai" | "claude" */
+    var providerChoice by mutableStateOf(prefs.getString("provider", "otomatik") ?: "otomatik")
+        private set
+    var geminiModel by mutableStateOf(prefs.getString("model_gemini", null) ?: engine.cfg.defaultModels.getValue("gemini"))
+        private set
+    /** Hangi sağlayıcıların anahtarı kayıtlı (değerler asla arayüze dönmez). */
+    var keysSaved by mutableStateOf(PROVIDERS.associateWith { secrets.has(keyName(it)) })
+        private set
+    /** "telefon" (SpeechRecognizer) | "sunucu" (Whisper) */
+    var sttMethod by mutableStateOf(prefs.getString("stt", "telefon") ?: "telefon")
+        private set
+    var profileNote by mutableStateOf(prefs.getString("profileNote", "") ?: "")
+        private set
+    var askBusy by mutableStateOf(false)
+        private set
+    var voiceStatus by mutableStateOf("")
+        private set
+    var listeningMode by mutableStateOf(false)
+        private set
+    val benchRows = mutableStateListOf<String>()
+    var benchRunning by mutableStateOf(false)
+        private set
+    /** WER aracı: cümle sırası ve yöntem başına tanınan metinler. */
+    var werIndex by mutableStateOf(0)
+        private set
+    val werResults = mutableStateMapOf<String, String>() // "telefon:3" -> metin
+
+    init {
+        engine.profileNote = profileNote
+        rebuildProviders()
+    }
+
+    private fun keyName(id: String) = "key_$id"
+
+    private fun modelFor(id: String) = when (id) {
+        "gemini" -> geminiModel
+        else -> prefs.getString("model_$id", null) ?: engine.cfg.defaultModels.getValue(id)
+    }
+
+    private fun formatFor(id: String): ProviderFormat = when (id) {
+        "gemini" -> GeminiFormat(engine.cfg.geminiThinkingLevel)
+        "openai" -> OpenAiFormat()
+        else -> ClaudeFormat()
+    }
+
+    private fun buildProviders(): List<AiProvider> {
+        val order = if (providerChoice == "otomatik") PROVIDERS else listOf(providerChoice) + PROVIDERS.filter { it != providerChoice }
+        return order.map { id ->
+            HttpAiProvider(formatFor(id), secrets.get(keyName(id)), modelFor(id), http, engine.cfg.providerTimeoutMs, engine.cfg.providerMaxTokens)
+        }
+    }
+
+    private fun rebuildProviders() {
+        engine.router.providers = buildProviders()
+        keysSaved = PROVIDERS.associateWith { secrets.has(keyName(it)) }
+    }
+
+    fun saveKey(id: String, value: String) {
+        secrets.put(keyName(id), value)
+        rebuildProviders()
+        notice(if (value.isBlank()) "Anahtar silindi." else "Anahtar şifreli olarak kaydedildi.")
+    }
+
+    fun setProvider(choice: String) {
+        providerChoice = choice
+        prefs.edit().putString("provider", choice).apply()
+        rebuildProviders()
+    }
+
+    fun updateGeminiModel(model: String) {
+        geminiModel = model.trim().ifEmpty { engine.cfg.defaultModels.getValue("gemini") }
+        prefs.edit().putString("model_gemini", geminiModel).apply()
+        rebuildProviders()
+    }
+
+    fun setStt(method: String) {
+        sttMethod = method
+        prefs.edit().putString("stt", method).apply()
+    }
+
+    fun updateProfileNote(note: String) {
+        profileNote = note.take(300)
+        engine.profileNote = profileNote
+        prefs.edit().putString("profileNote", profileNote).apply()
+    }
+
+    /** Fısılda-Sor: bağlam ana iş parçacığında alınır, ağ çağrısı arka planda, gösterim yine ana iş parçacığında. */
     fun ask(question: String) {
-        if (question.isBlank()) return
-        lastAnswer = engine.ask(question).text
+        if (question.isBlank() || askBusy) return
+        askBusy = true
+        val ctx = engine.askContext()
+        background.execute {
+            val shaped = engine.router.askForCard(question, ctx)
+            main.post {
+                engine.showAnswer(shaped)
+                lastAnswer = shaped.lines.joinToString("\n")
+                askBusy = false
+                sync()
+            }
+        }
+    }
+
+    /** Kullanıcının kendi sorusu: düğmeyle başlar (MicPurpose.USER_QUESTION). */
+    fun startVoiceQuestion(onText: (String) -> Unit = ::ask) {
+        if (!engine.micAllowed(MicPurpose.USER_QUESTION)) return
+        if (sttMethod == "telefon") {
+            voiceStatus = "Dinleniyor…"
+            phoneStt.listen { text, err ->
+                voiceStatus = err ?: "“$text”"
+                if (text != null) onText(text)
+            }
+        } else {
+            if (lensUrl.isBlank()) { voiceStatus = "Ayarlar'da sunucu adresini yazın."; return }
+            voiceStatus = if (recorder.start()) "Kaydediliyor… (bitirmek için tekrar basın)" else "Mikrofon açılamadı."
+        }
+    }
+
+    /** Sunucu yönteminde kaydı bitirir ve metne çevirir. Ses baytları yalnızca bu çağrı boyunca bellekte yaşar. */
+    fun finishVoiceQuestion(onText: (String) -> Unit = ::ask) {
+        if (sttMethod == "telefon") { phoneStt.stop(); return }
+        val wav = recorder.stop() ?: run { voiceStatus = "Ses kaydedilemedi."; return }
+        voiceStatus = "Metne çevriliyor…"
+        lensClient.transcribe(lensUrl, wav) { body ->
+            val text = body?.let { runCatching { Json.parseToJsonElement(it).jsonObject["text"]?.jsonPrimitive?.content }.getOrNull() }
+            if (text.isNullOrBlank()) voiceStatus = "Konuşma metne çevrilemedi." else { voiceStatus = "“$text”"; onText(text) }
+        }
+    }
+
+    val recording: Boolean get() = recorder.recording
+
+    fun requestListeningMode() {
+        engine.requestListeningMode()
         sync()
+    }
+
+    fun stopListeningMode() {
+        engine.stopListeningMode()
+        sync()
+    }
+
+    /** SPEC 6.8 karşılaştırma aracı: 20 soru x anahtarı olan sağlayıcılar. */
+    fun runBench() {
+        if (benchRunning) return
+        benchRunning = true
+        benchRows.clear()
+        val providers = buildProviders()
+        background.execute {
+            ProviderBench.run(providers, engine.cfg) { row ->
+                val line = "${row.providerId} · ${row.ms} ms · ${row.question.take(24)} → " +
+                    (row.error?.userText ?: row.lines.joinToString(" / "))
+                main.post { benchRows.add(line) }
+            }
+            main.post {
+                benchRunning = false
+                if (benchRows.isEmpty()) benchRows.add("Anahtarı kayıtlı sağlayıcı yok.")
+            }
+        }
+    }
+
+    /** WER aracı: o anki cümleyi seçilen yöntemle tanıt ve sonucu sakla (sunucu yönteminde 1. basış başlatır, 2. bitirir). */
+    fun werSpeak(method: String) {
+        val idx = werIndex
+        val store: (String) -> Unit = { text -> werResults["$method:$idx"] = text }
+        if (method == "telefon") {
+            voiceStatus = "Dinleniyor…"
+            phoneStt.listen { text, err -> voiceStatus = err ?: "“$text”"; if (text != null) store(text) }
+            return
+        }
+        if (lensUrl.isBlank()) { voiceStatus = "Ayarlar'da sunucu adresini yazın."; return }
+        if (!recorder.recording) {
+            voiceStatus = if (recorder.start()) "Kaydediliyor… (bitirmek için tekrar basın)" else "Mikrofon açılamadı."
+            return
+        }
+        val wav = recorder.stop() ?: run { voiceStatus = "Ses kaydedilemedi."; return }
+        voiceStatus = "Metne çevriliyor…"
+        lensClient.transcribe(lensUrl, wav) { body ->
+            val text = body?.let { runCatching { Json.parseToJsonElement(it).jsonObject["text"]?.jsonPrimitive?.content }.getOrNull() }
+            if (text.isNullOrBlank()) voiceStatus = "Konuşma metne çevrilemedi." else { voiceStatus = "“$text”"; store(text) }
+        }
+    }
+
+    fun werMove(delta: Int) { werIndex = (werIndex + delta).coerceIn(0, Wer.SENTENCES.lastIndex) }
+
+    /** Yöntem başına ağırlıklı WER (yalnızca denenen cümleler). */
+    fun werSummary(): String = listOf("telefon", "sunucu").joinToString("   ") { m ->
+        val done = Wer.SENTENCES.indices.filter { werResults.containsKey("$m:$it") }
+        if (done.isEmpty()) "$m: -" else {
+            val words = done.sumOf { Wer.SENTENCES[it].split(" ").size }
+            val err = done.sumOf { Wer.compute(Wer.SENTENCES[it], werResults.getValue("$m:$it")) * Wer.SENTENCES[it].split(" ").size }
+            "$m: WER %.2f (%d/20)".format(err / words, done.size)
+        }
+    }
+
+    /** `tools/wer_eval.py --hyp-json` biçiminde (panoya kopyalanır; dosyaya yazılmaz). */
+    fun werExportJson(method: String): String = buildJsonObject {
+        put("method", method)
+        putJsonArray("items") {
+            Wer.SENTENCES.indices.filter { werResults.containsKey("$method:$it") }.forEach { i ->
+                addJsonObject { put("index", i + 1); put("text", werResults.getValue("$method:$i")) }
+            }
+        }
+    }.toString()
+
+    companion object {
+        val PROVIDERS = listOf("gemini", "openai", "claude")
     }
 
     override fun onCleared() {
         transport.close()
+        phoneStt.release()
+        recorder.stop()
+        background.shutdown()
     }
 }

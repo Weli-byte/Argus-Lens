@@ -101,7 +101,6 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 
 @Composable
 private fun ControlTab(vm: GlassViewModel) {
-    var question by remember { mutableStateOf("") }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text(
             if (vm.connected) "Gözlük bağlı · Sürüş: ${vm.driving}" else "Gözlük bağlı değil · Sürüş: ${vm.driving}",
@@ -121,9 +120,10 @@ private fun ControlTab(vm: GlassViewModel) {
             Text("Gözlükte pinch = onay, çift pinch = ret, 20 sn = ret.", style = MaterialTheme.typography.bodySmall)
         }
         Section("Fısılda-Sor") {
-            OutlinedTextField(question, { question = it }, label = { Text("Soru") }, modifier = Modifier.fillMaxWidth())
-            Button(onClick = { vm.ask(question) }) { Text("Sor") }
-            if (vm.lastAnswer.isNotEmpty()) Text(vm.lastAnswer)
+            WhisperAskControls(vm)
+        }
+        Section("Rızalı mod") {
+            ListeningModeControls(vm)
         }
         Section("Bağlam (elle)") {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -189,6 +189,18 @@ private fun SettingsTab(vm: GlassViewModel) {
                 Button(onClick = { vm.updateConnection(url, code); vm.connect() }) { Text("Bağlan") }
                 OutlinedButton(onClick = vm::disconnect) { Text("Bağlantıyı kes") }
             }
+        }
+        Section("Yapay zekâ") {
+            AiSettings(vm)
+        }
+        Section("Konuşma ve kişisel not") {
+            SpeechSettings(vm)
+        }
+        Section("Sağlayıcı karşılaştırma") {
+            BenchTool(vm)
+        }
+        Section("Konuşma tanıma testi (WER)") {
+            WerTool(vm)
         }
         Section("Argus Lens sunucusu") {
             OutlinedTextField(lens, { lens = it }, label = { Text("Sunucu adresi (ör. http://192.168.1.20:8095)") }, modifier = Modifier.fillMaxWidth())

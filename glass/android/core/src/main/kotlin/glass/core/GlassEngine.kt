@@ -4,6 +4,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
+enum class MicPurpose { USER_QUESTION, AMBIENT }
+
 fun interface Clock {
     fun nowMs(): Long
     companion object { val SYSTEM = Clock { System.currentTimeMillis() } }
@@ -19,12 +21,22 @@ class GlassEngine(
     val cfg: GlassConfig = GlassConfig(),
     private val clock: Clock = Clock.SYSTEM,
     val audit: AuditLog = InMemoryAuditLog(),
-    private val router: ProviderRouter = ProviderRouter(emptyList(), cfg),
+    val router: ProviderRouter = ProviderRouter(emptyList(), cfg),
     private val zone: ZoneId = ZoneId.systemDefault(),
 ) {
     private val tracker = DrivingLevelTracker(cfg)
     private val attention = AttentionBudget(cfg)
-    private val consent = ConsentManager(executor, audit, cfg)
+    /** Rızalı mod açık mı (yanındakilerin sesini işleyen dinleme). Yalnızca onay kartı + pinch ile açılır. */
+    var listeningMode = false
+        private set
+
+    // Onaylanan eylem tek yoldan çalışır; rızalı mod da bu yoldan açılır (dış etkisi olmayan iç eylem).
+    private val consent = ConsentManager({ a ->
+        if (a is Action.EnableListening) listeningMode = true else executor.execute(a)
+    }, audit, cfg)
+
+    /** Kullanıcının kendi girdiği kısa profil notu; sağlayıcı bağlamına eklenir (kişiselleştirme, yerel). */
+    var profileNote: String = ""
     private val compensation = Compensation(cfg)
     val memory = LensMemory(cfg)
 
@@ -137,17 +149,51 @@ class GlassEngine(
 
     // ---------------- Fısılda-Sor ----------------
 
+    /** Sağlayıcıya gidecek bağlam (ana iş parçacığında alınır). */
+    fun askContext(): AskContext = AskContext(
+        recentObjects, driving, profile,
+        maxLines = CardFormatter.maxLinesFor(driving, cfg), maxChars = cfg.maxLineChars, profileNote = profileNote,
+    )
+
+    /** Engelleyen kolaylık: sor ve göster. Android'de ağ çağrısı arka planda `router.askForCard` ile yapılır. */
     fun ask(question: String): ProviderAnswer {
-        val ans = try {
-            router.ask(question, AskContext(recentObjects, driving, profile))
+        val shaped = try {
+            router.askForCard(question, askContext())
         } catch (e: Exception) {
-            ProviderAnswer("Cevap alınamadı.", "hata")
+            ShapedAnswer(listOf("Cevap alınamadı."), ProviderAnswer("Cevap alınamadı.", "hata", failed = true), false, emptyList())
         }
-        val tag = GlassBox.answerTag(ans.confidence)
-        val title = "Cevap" + (tag?.let { " ($it)" } ?: "")
-        val lines = CardFormatter.wrap(ans.text, CardFormatter.maxLinesFor(driving, cfg), cfg.maxLineChars)
-        notify(title, lines, Importance.HIGH, speakText = lines.firstOrNull() ?: ans.text)
-        return ans
+        showAnswer(shaped)
+        return shaped.answer
+    }
+
+    /** Cevabı karta (en fazla 3 satır) ve kısa sese çevirir. */
+    fun showAnswer(shaped: ShapedAnswer) {
+        val ans = shaped.answer
+        shaped.errors.firstOrNull()?.let { onPhoneNotice(it.userText) }
+        val title = when {
+            ans.failed -> "Cevap alınamadı"
+            ans.isDemo -> "Cevap (demo)"
+            else -> "Cevap" + (GlassBox.answerTag(ans.confidence)?.let { " ($it)" } ?: "")
+        }
+        val lines = if (ans.failed) listOfNotNull(shaped.errors.firstOrNull()?.userText).map { CardFormatter.clip(it, cfg.maxLineChars) }
+        else shaped.lines
+        notify(title, lines, Importance.HIGH, speakText = lines.firstOrNull() ?: title)
+    }
+
+    // ---------------- Rızalı mod (mikrofon kapısı) ----------------
+
+    /** Kullanıcının kendi sorusu (düğme/bileklikle tetiklenir) her zaman; ortam sesi yalnızca rızalı modda. */
+    fun micAllowed(purpose: MicPurpose): Boolean = when (purpose) {
+        MicPurpose.USER_QUESTION -> true
+        MicPurpose.AMBIENT -> listeningMode
+    }
+
+    /** Rızalı modu açmak için gözlükte bilgi kartı gösterir; pinch gelmeden açılmaz. */
+    fun requestListeningMode(): ConsentMsg? = requestAction(Action.EnableListening)
+
+    fun stopListeningMode() {
+        listeningMode = false
+        audit.add(AuditEntry(now(), AuditKind.CONSENT, "Rızalı mod kapatıldı", "OFF", "kullanıcı", Action.EnableListening.kind))
     }
 
     // ---------------- Onaylı eylem ----------------

@@ -27,6 +27,15 @@ sealed class Action {
         override fun toCard() = ActionCard("Takvim etkinliği", listOf(title, "$start – $end", "Yer: ${location ?: "yok"}"))
     }
 
+    /** Rızalı mod (6.7): yanındakilerin sesinin de işleneceği dinleme; yalnızca pinch ile açılır. */
+    data object EnableListening : Action() {
+        override val kind = "rizali_mod"
+        override fun toCard() = ActionCard(
+            "Yapay zekâ yardımcı açık",
+            listOf("Yanınızdakilerin sesi de", "işlenecek. Onay: pinch", "Ret: çift pinch"),
+        )
+    }
+
     data class Note(val text: String) : Action() {
         override val kind = "not"
         override fun toCard() = GlassConfig().let { ActionCard("Not", CardFormatter.wrap(text, it.maxCardLines, it.maxLineChars)) }

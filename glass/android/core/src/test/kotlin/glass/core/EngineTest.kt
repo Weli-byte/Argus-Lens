@@ -185,7 +185,7 @@ class EngineTest {
         e.onDetections(listOf(RawDetection(listOf(0.4, 0.4, 0.2, 0.2), listOf(Candidate("Kettle", 0.9)))))
         e.ask("ne görüyorsun")
         val card = tr.sent.filterIsInstance<CardMsg>().last()
-        assertEquals("Cevap (tahmin)", card.title)
+        assertEquals("Cevap (demo)", card.title)
         assertTrue(card.lines.size <= 3 && card.lines.all { it.length <= 28 })
     }
 

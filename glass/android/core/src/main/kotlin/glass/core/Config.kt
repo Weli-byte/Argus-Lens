@@ -34,11 +34,19 @@ data class GlassConfig(
     val lensMemoryTtlMs: Long = 24L * 60 * 60 * 1000,
     // 6.8 Sağlayıcılar
     val providerTimeoutMs: Long = 8_000,
+    /**
+     * gemini-2.0-flash 1 Haziran 2026'da kapatıldı (Google deprecations). Ölçüm (S2): 3.5-flash-lite ~0.9 sn ama
+     * Türkçe harfleri sık atlıyor; 3.6-flash (MINIMAL) ~1.3 sn ve Türkçesi doğru. Bkz. glass/docs/S2_RAPOR.md.
+     */
     val defaultModels: Map<String, String> = mapOf(
         "openai" to "gpt-4o-mini",
-        "gemini" to "gemini-2.0-flash",
+        "gemini" to "gemini-3.6-flash",
         "claude" to "claude-haiku-5-5",
     ),
+    /** Gemini 3.x düşünme seviyesi; gözlükte gecikme için en düşük. */
+    val geminiThinkingLevel: String = "MINIMAL",
+    /** Düşünme token'ları da bu sınırdan yer; düşük tutulursa cevap yarıda kesilir. */
+    val providerMaxTokens: Int = 512,
     // 6.12 Ekran
     val maxCardLines: Int = 3,
     val maxLineChars: Int = 28,
