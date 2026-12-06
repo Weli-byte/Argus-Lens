@@ -15,7 +15,7 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "argus-glass"
-include(":core")
+include(":core", ":desk")
 // GLASS_CORE_ONLY=1: Android SDK olmadan yalnızca saf Kotlin çekirdeği derlenir ve test edilir.
 if (System.getenv("GLASS_CORE_ONLY") == null) {
     include(":app")

@@ -51,6 +51,27 @@ jobs:
       - run: pip install -r glass/server/requirements-test.txt
       - run: python -m pytest -q glass/server/tests
 
+  s3-scenario:
+    name: Sürüş/dikkat senaryosu (masaüstü telefon + relay)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: gradle/actions/setup-gradle@v4
+      - run: GLASS_CORE_ONLY=1 ./gradlew --no-daemon :desk:installDist
+        working-directory: glass/android
+      - run: pip install -r glass/relay/requirements.txt websockets
+      - run: |
+          cd glass/relay && python -m uvicorn relay:app --host 127.0.0.1 --port 8765 &
+          sleep 3
+          python glass/tools/fake_sensors.py --headless --hizli
+
   android-build:
     name: Android assembleDebug
     # Ayrı iş: başarısız olursa çekirdek ve relay işleri etkilenmez.

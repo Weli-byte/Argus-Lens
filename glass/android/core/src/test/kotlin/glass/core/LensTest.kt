@@ -106,3 +106,42 @@ class BenchTest {
         assertTrue(rows.all { it.ms == 5L && it.error == null && it.lines.isNotEmpty() })
     }
 }
+
+class SensorFusionTest {
+    private fun s(r: SensorReadings) = SensorFusion { r }.snapshot()
+
+    @Test fun vehicleSignalsCombine() {
+        assertEquals(true, s(SensorReadings(bluetoothCar = true, activityInVehicle = false)).inVehicle)
+        assertEquals(true, s(SensorReadings(activityInVehicle = true)).inVehicle)
+        assertEquals(false, s(SensorReadings(bluetoothCar = false)).inVehicle)
+        assertEquals(null, s(SensorReadings()).inVehicle)
+    }
+
+    @Test fun manualOverridesWin() {
+        assertEquals(false, s(SensorReadings(bluetoothCar = true, manualInVehicle = false)).inVehicle)
+        assertEquals(true, s(SensorReadings(calendarMeeting = false, manualMeeting = true)).inMeeting)
+        assertEquals(true, s(SensorReadings(calendarMeeting = true)).inMeeting)
+    }
+
+    @Test fun unknownSensorsGiveStricterLevels() {
+        assertEquals(DrivingLevel.L3, DrivingPolicy.level(s(SensorReadings())))
+        assertEquals(DrivingLevel.L3, DrivingPolicy.level(s(SensorReadings(bluetoothCar = true))))
+        assertEquals(DrivingLevel.L2, DrivingPolicy.level(s(SensorReadings(bluetoothCar = true, locationSpeedKmh = 12.0))))
+        assertEquals(DrivingLevel.L1, DrivingPolicy.level(s(SensorReadings(activityInVehicle = false))))
+        assertEquals(DrivingLevel.L0, DrivingPolicy.level(s(SensorReadings(activityInVehicle = false, locationSpeedKmh = 3.0))))
+    }
+
+    @Test fun manualNotInVehicleWithoutLocationIsWalkingSafe() {
+        // Konum izni yok, kullanıcı "araçta değilim" dedi: hız bilinmiyor ama elle mod -> L0
+        assertEquals(DrivingLevel.L0, DrivingPolicy.level(s(SensorReadings(manualInVehicle = false, locationAvailable = false))))
+    }
+
+    @Test fun engineUsesProvider() {
+        val tr = FakeTransport()
+        var r = SensorReadings(bluetoothCar = true, locationSpeedKmh = 50.0)
+        val e = GlassEngine(tr, {}, clock = { 0L }, zone = java.time.ZoneOffset.UTC)
+        e.updateFrom(SensorFusion { r })
+        assertEquals(DrivingLevel.L3, e.driving)
+        assertTrue(tr.sent.contains(DrivingMsg(DrivingLevel.L3)))
+    }
+}

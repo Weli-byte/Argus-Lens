@@ -67,6 +67,8 @@ data class AuditEntry(
     val decision: String,
     val how: String? = null,
     val actionType: String? = null,
+    /** Sayısal değer (ör. SHOWN için ekranın açık kaldığı ms). */
+    val value: Long? = null,
 )
 
 interface AuditLog {

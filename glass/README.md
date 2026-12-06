@@ -43,6 +43,10 @@ py -3.14 glass/tools/wer_eval.py --server http://127.0.0.1:8095 --label sentetik
 
 Telefonda Ayarlar → Argus Lens sunucusu: `http://<bilgisayarın IP'si>:8095`. Kumanda → "Fotoğraf çek ve gönder" ya da "Galeriden fotoğraf gönder (test)". Windows'ta araçlarda `localhost` yerine `127.0.0.1` kullanın (IPv6 gecikmesi).
 
+**Kişiselleştirme (S2+)**: aynı sunucuda `/glasses/ask` ve `/glasses/me/*`. Bellek şifreli SQLite'ta tutuluyor (`GLASS_MEMORY_DB`). Hassas sorular yerel modele gidiyor (Ollama `gemma4:e2b`, anlam araması için `embeddinggemma`). Gemini anahtarı sunucuda `GEMINI_API_KEY` ortam değişkeninde. Ayrıntı: `docs/KISISELLESTIRME.md`.
+
+**Sürüş/dikkat senaryosu (S3)**: `cd android && ./gradlew :desk:installDist`, sonra `py -3.14 tools/fake_sensors.py --room KOD` (tarayıcıdaki simülasyonla) ya da `--headless`.
+
 **Gözlük simülasyonu + relay**
 
 ```bash

@@ -1,7 +1,6 @@
 package glass.core
 
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 
 enum class MicPurpose { USER_QUESTION, AMBIENT }
@@ -51,9 +50,14 @@ class GlassEngine(
     /** Telefon ekranına düşecek bildirimler (ör. "sürüş nedeniyle ertelendi"). */
     var onPhoneNotice: (String) -> Unit = {}
 
-    private var screenDay: LocalDate? = null
-    var screenOnMsToday: Long = 0
-        private set
+    /** "Bugün ekran açık süresi": kalıcı günlükteki `shown` kayıtlarından hesaplanır (uygulama yeniden açılınca da doğru). */
+    val screenOnMsToday: Long
+        get() {
+            val today = Instant.ofEpochMilli(now()).atZone(zone).toLocalDate()
+            return audit.all().filter {
+                it.kind == AuditKind.SHOWN && Instant.ofEpochMilli(it.timeMs).atZone(zone).toLocalDate().isEqual(today)
+            }.sumOf { it.value ?: 0L }
+        }
 
     init {
         transport.setListener { onMessage(it) }
@@ -77,6 +81,10 @@ class GlassEngine(
         sensors = s
         refresh()
     }
+
+    /** Sensör sağlayıcısından (Android ya da masaüstü benzetimi) güncel değerleri alır. */
+    fun updateFrom(provider: SensorProvider) =
+        updateSensors(SensorSnapshot(provider.speedKmh(), provider.inVehicle(), provider.inMeeting()))
 
     /** Periyodik çağrılır (ör. saniyede bir): histerezis, onay zaman aşımı, ertelenen özet. */
     fun tick() {
@@ -228,12 +236,7 @@ class GlassEngine(
                 transport.send(DrivingMsg(driving))
                 transport.send(CompensationMsg(profile))
             }
-            is ShownMsg -> {
-                val today = Instant.ofEpochMilli(now()).atZone(zone).toLocalDate()
-                if (screenDay?.isEqual(today) != true) { screenDay = today; screenOnMsToday = 0 }
-                screenOnMsToday += m.ms
-                audit.add(AuditEntry(now(), AuditKind.SHOWN, "ekran açık", "${m.ms} ms"))
-            }
+            is ShownMsg -> audit.add(AuditEntry(now(), AuditKind.SHOWN, "ekran açık", "${m.ms} ms", value = m.ms))
             is InputMsg -> consent.onInput(m.gesture, now())?.let(::handleConsent)
             is BlockedMsg -> audit.add(AuditEntry(now(), AuditKind.BLOCKED, m.what, "blocked", "gözlük"))
             // Relay: gözlük ayrıldı => bekleyen onay reddedilir (bağlantı kopması = ret).

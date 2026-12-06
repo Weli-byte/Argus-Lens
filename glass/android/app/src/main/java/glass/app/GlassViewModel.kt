@@ -29,6 +29,7 @@ import glass.core.OpenAiFormat
 import glass.core.ProviderBench
 import glass.core.ProviderFormat
 import glass.core.Wer
+import glass.core.SensorFusion
 import glass.core.ApiKey
 import glass.core.ServerProvider
 import kotlinx.serialization.json.jsonArray
@@ -85,7 +86,10 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
     /** Sprint 0: eylem gerçek dış etki yapmaz; yalnızca bildirim. Gerçek Intent'ler Sprint 5'te. */
     private val executor: ActionExecutor = ActionExecutor { action -> notice("Eylem çalıştı (deneme): ${action.toCard().title}") }
 
-    private val engine: GlassEngine = GlassEngine(transport, executor).also { e ->
+    /** Kalıcı denetim kaydı (Room). */
+    private val auditLog = RoomAuditLog(app)
+
+    private val engine: GlassEngine = GlassEngine(transport, executor, audit = auditLog).also { e ->
         e.onPhoneNotice = { notice(it) }
     }
 
@@ -156,7 +160,59 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun tick() { engine.tick(); sync() }
+    // =====================================================================
+    // Sprint 3: sensörler (otomatik) ya da elle bağlam
+    // =====================================================================
+
+    private val sensors = AndroidSensors(app)
+    /** "otomatik" (telefon sensörleri) | "elle" */
+    var sensorMode by mutableStateOf(prefs.getString("sensorMode", "elle") ?: "elle")
+        private set
+    var sensorInfo by mutableStateOf("")
+        private set
+    private var ticks = 0
+    private var foreground = false
+
+    fun changeSensorMode(mode: String) {
+        sensorMode = mode
+        prefs.edit().putString("sensorMode", mode).apply()
+        if (mode == "otomatik" && foreground) sensors.start() else sensors.stop()
+        if (mode == "elle") setSensors()
+    }
+
+    /** İzinler verildikten sonra sensörleri yeniden başlat. */
+    fun sensorPermissionsChanged() { sensors.stop(); if (sensorMode == "otomatik" && foreground) sensors.start() }
+
+    fun onForeground() { foreground = true; if (sensorMode == "otomatik") sensors.start() }
+    fun onBackground() { foreground = false; sensors.stop() }
+
+    fun tick() {
+        if (sensorMode == "otomatik") {
+            if (ticks++ % 3 == 0) sensors.poll()
+            val r = sensors.readings(null, null)
+            val fusion = SensorFusion { r }
+            engine.updateFrom(fusion)
+            val snap = fusion.snapshot()
+            sensorInfo = "Hız: ${snap.speedKmh?.let { "%.0f km/s".format(it) } ?: "bilinmiyor"} · " +
+                "Araçta: ${snap.inVehicle?.let { if (it) "evet" else "hayır" } ?: "bilinmiyor"} · " +
+                "Toplantı: ${snap.inMeeting?.let { if (it) "evet" else "hayır" } ?: "bilinmiyor"}" +
+                if (!sensors.hasLocation && !sensors.hasActivity) "\nİzin verilmediği için seviye kısıtlı (L3) kalır; izin verin ya da elle moda geçin." else ""
+        }
+        engine.tick(); sync()
+    }
+
+    fun clearAudit() { auditLog.clear(); sync() }
+
+    /** Günlük dışa aktarma metni (paylaşım menüsüyle; dosyaya yazılmaz). */
+    fun auditExport(format: String, kinds: Set<String>): String {
+        val rows = engine.audit.all().filter { kinds.isEmpty() || it.kind.name in kinds }
+        return if (format == "csv") {
+            fun q(v: String?) = "\"" + (v ?: "").replace("\"", "\"\"") + "\""
+            (listOf("zaman_ms,tur,ozet,karar,nasil,eylem,deger") + rows.map {
+                listOf(it.timeMs.toString(), it.kind.name, q(it.summary), q(it.decision), q(it.how), q(it.actionType), (it.value ?: "").toString()).joinToString(",")
+            }).joinToString("\n")
+        } else Json.encodeToString(kotlinx.serialization.builtins.ListSerializer(AuditEntry.serializer()), rows)
+    }
 
     fun updateConnection(url: String, code: String) {
         relayUrl = url; room = code

@@ -10,6 +10,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.activity.ComponentActivity
+import androidx.activity.viewModels
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material3.FilterChip
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -54,10 +57,16 @@ import java.util.Date
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
+    private val vm: GlassViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { GlassTheme { GlassApp() } }
+        setContent { GlassTheme { GlassApp(vm) } }
     }
+
+    // Sensörler yalnızca uygulama ön plandayken çalışır (SPEC S3: "yalnızca ön planda ve izinle").
+    override fun onStart() { super.onStart(); vm.onForeground() }
+    override fun onStop() { vm.onBackground(); super.onStop() }
 }
 
 @Composable
@@ -125,15 +134,8 @@ private fun ControlTab(vm: GlassViewModel) {
         Section("Rızalı mod") {
             ListeningModeControls(vm)
         }
-        Section("Bağlam (elle)") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(vm.inVehicle, { vm.setSensors(vehicle = it) }); Spacer(Modifier.padding(4.dp)); Text("Araçtayım")
-            }
-            Text("Hız: ${vm.speedKmh.toInt()} km/s")
-            Slider(vm.speedKmh, { vm.setSensors(speed = it) }, valueRange = 0f..120f)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(vm.inMeeting, { vm.setSensors(meeting = it) }); Spacer(Modifier.padding(4.dp)); Text("Toplantıdayım")
-            }
+        Section("Bağlam (sürüş ve toplantı)") {
+            ContextControls(vm)
         }
         if (vm.notices.isNotEmpty()) Section("Bildirimler") {
             vm.notices.take(5).forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
@@ -235,15 +237,59 @@ private fun SettingsTab(vm: GlassViewModel) {
 }
 
 @Composable
+private fun ContextControls(vm: GlassViewModel) {
+    val askPerms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { vm.sensorPermissionsChanged() }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        RadioButton(vm.sensorMode == "otomatik", { vm.changeSensorMode("otomatik") }); Text("Otomatik (sensörler)")
+        RadioButton(vm.sensorMode == "elle", { vm.changeSensorMode("elle") }); Text("Elle")
+    }
+    if (vm.sensorMode == "otomatik") {
+        OutlinedButton(onClick = { askPerms.launch(AndroidSensors.PERMISSIONS) }) { Text("Sensör izinlerini ver") }
+        Text(vm.sensorInfo, style = MaterialTheme.typography.bodySmall)
+        Text(
+            "Konum, hareket, Bluetooth araç kiti ve takvim (yalnızca 'şu an meşgul mü') kullanılır; hiçbiri saklanmaz ya da gönderilmez.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Switch(vm.inVehicle, { vm.setSensors(vehicle = it) }); Spacer(Modifier.padding(4.dp)); Text("Araçtayım")
+        }
+        Text("Hız: ${vm.speedKmh.toInt()} km/s")
+        Slider(vm.speedKmh, { vm.setSensors(speed = it) }, valueRange = 0f..120f)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Switch(vm.inMeeting, { vm.setSensors(meeting = it) }); Spacer(Modifier.padding(4.dp)); Text("Toplantıdayım")
+        }
+    }
+    Text("Seviye: ${vm.driving}  (L2/L3'te ekran kapalı)", color = MaterialTheme.colorScheme.primary)
+}
+
+@Composable
 private fun LogTab(vm: GlassViewModel) {
-    val fmt = remember { SimpleDateFormat("HH:mm:ss", Locale.forLanguageTag("tr")) }
+    val context = LocalContext.current
+    val fmt = remember { SimpleDateFormat("dd.MM HH:mm:ss", Locale.forLanguageTag("tr")) }
+    var kinds by remember { mutableStateOf(setOf<String>()) }
+    val labels = listOf("ATTENTION" to "Dikkat", "DRIVING" to "Sürüş", "BLOCKED" to "Engellenen", "CONSENT" to "Onay", "SHOWN" to "Ekran")
+    fun share(text: String, type: String) {
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType(type).putExtra(android.content.Intent.EXTRA_TEXT, text)
+        context.startActivity(android.content.Intent.createChooser(send, "Günlüğü paylaş"))
+    }
     Column(Modifier.padding(16.dp)) {
         Text("Bugün ekran açık süresi: ${vm.screenOnMsToday / 1000} sn")
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            labels.forEach { (k, l) ->
+                FilterChip(selected = k in kinds, onClick = { kinds = if (k in kinds) kinds - k else kinds + k }, label = { Text(l) })
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedButton(onClick = { share(vm.auditExport("json", kinds), "application/json") }) { Text("JSON") }
+            OutlinedButton(onClick = { share(vm.auditExport("csv", kinds), "text/csv") }) { Text("CSV") }
+            OutlinedButton(onClick = vm::clearAudit) { Text("Temizle") }
+        }
         Spacer(Modifier.height(8.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            items(vm.auditEntries) { e ->
+            items(vm.auditEntries.filter { kinds.isEmpty() || it.kind.name in kinds }) { e ->
                 Text(
-                    "${fmt.format(Date(e.timeMs))}  ${e.kind}  ${e.decision}  ${e.summary}" + (e.how?.let { "  ($it)" } ?: ""),
+                    "${fmt.format(Date(e.timeMs))}  ${labels.toMap()[e.kind.name] ?: e.kind}  ${e.decision}  ${e.summary}" + (e.how?.let { "  ($it)" } ?: ""),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
