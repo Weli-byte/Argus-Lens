@@ -184,7 +184,14 @@ class Compensation(private val cfg: GlassConfig = GlassConfig()) {
             lastEarcon[key] = nowMs
             val a = area(j.box)
             val tone = if (a >= cfg.nearBoxArea) EarconTone.YAKLASAN else EarconTone.DIKKAT
-            earcons += EarconMsg(tone, pan(x), min(1.0, a / cfg.nearBoxArea))
+            // Yakın (büyük kutu) nesnede tekrar sıklığı artar: tek mesajda 2-3 kısa darbe.
+            // Ayrı mesaj gönderilmez, yani "aynı nesneye 3 sn'de bir uyarı" kuralı korunur.
+            val pulses = when {
+                a >= cfg.nearBoxArea -> 3
+                a >= cfg.nearBoxArea / 2 -> 2
+                else -> 1
+            }
+            earcons += EarconMsg(tone, pan(x), min(1.0, a / cfg.nearBoxArea), pulses)
         }
         return Compensated(visible, earcons)
     }
@@ -196,17 +203,37 @@ class Compensation(private val cfg: GlassConfig = GlassConfig()) {
 
 data class MemoryEntry(val objectName: String, val place: String, val timeMs: Long, val maybe: Boolean)
 
-class LensMemory(private val cfg: GlassConfig = GlassConfig()) {
+/**
+ * Lens Belleği (SPEC 6.6): kare yok; yalnızca nesne adı + yer + zaman + "belki". Telefonda kalır (`store` = Room),
+ * sunucuya gönderilmez. Süre (TTL) dolan kayıtlar silinir.
+ */
+class LensMemory(private val cfg: GlassConfig = GlassConfig(), private val store: LensMemoryStore? = null) {
     private val entries = mutableListOf<MemoryEntry>()
     val size: Int get() = entries.size
+    /** Kullanıcı ayarı; varsayılan 24 saat. */
+    var ttlMs: Long = cfg.lensMemoryTtlMs
 
-    /** `place` yer bildiren hâliyle saklanır ("masada"). */
-    fun record(objectName: String, place: String, timeMs: Long, maybe: Boolean) {
-        entries += MemoryEntry(objectName.lowercase(TR), place, timeMs, maybe)
+    init {
+        store?.loadAll()?.let { entries.addAll(it) }
     }
 
-    fun purge(nowMs: Long) { entries.removeAll { nowMs - it.timeMs >= cfg.lensMemoryTtlMs } }
-    fun clearAll() = entries.clear()
+    /** `place` yer bildiren hâliyle saklanır ("masada"). Aynı nesne aynı yerde 60 sn içinde tekrar yazılmaz. */
+    fun record(objectName: String, place: String, timeMs: Long, maybe: Boolean) {
+        val name = objectName.lowercase(TR)
+        if (!PlaceInference.rememberable(name)) return
+        val recent = entries.lastOrNull { it.objectName == name && it.place == place }
+        if (recent != null && timeMs - recent.timeMs < 60_000 && recent.maybe == maybe) return
+        val e = MemoryEntry(name, place, timeMs, maybe)
+        entries += e
+        store?.insert(e)
+    }
+
+    fun purge(nowMs: Long) {
+        val cutoff = nowMs - ttlMs
+        if (entries.removeAll { it.timeMs <= cutoff }) store?.deleteOlderThan(cutoff + 1)
+    }
+
+    fun clearAll() { entries.clear(); store?.clear() }
     fun all(nowMs: Long): List<MemoryEntry> { purge(nowMs); return entries.toList() }
 
     fun lastSeen(objectName: String, nowMs: Long): MemoryEntry? {
@@ -215,15 +242,31 @@ class LensMemory(private val cfg: GlassConfig = GlassConfig()) {
         return entries.filter { it.objectName == n }.maxByOrNull { it.timeMs }
     }
 
-    /** Serbest metin soru: bilinen nesne adlarından soruda geçeni bulur. */
-    fun answer(question: String, nowMs: Long): String {
+    /** "nerede / gördüm / bıraktım / koydum" içeren sorular. */
+    fun isWhereQuestion(question: String): Boolean =
+        Regex("nerede|nerde|nereye|gördüm|bıraktım|koydum|unuttum").containsMatchIn(question.lowercase(TR))
+
+    private fun matches(question: String, name: String): Boolean {
+        if (question.contains(name)) return true
+        val qWords = question.split(Regex("[^\\p{L}]+")).filter { it.length >= 4 }
+        return name.split(" ").filter { it.length >= 4 }.any { w -> qWords.any { it.startsWith(w.take(5)) } }
+    }
+
+    /** Soruda geçen nesnenin son görüldüğü yer; bulunamazsa null. */
+    fun find(question: String, nowMs: Long): MemoryEntry? {
         purge(nowMs)
         val q = question.lowercase(TR)
-        val hit = entries.filter { q.contains(it.objectName) }.maxByOrNull { it.timeMs }
-            ?: return "Bunu yakın zamanda görmedim."
+        return entries.filter { matches(q, it.objectName) }.maxByOrNull { it.timeMs }
+    }
+
+    fun answer(question: String, nowMs: Long): String {
+        val hit = find(question, nowMs) ?: return "Bunu yakın zamanda görmedim."
+        return format(hit, nowMs)
+    }
+
+    fun format(hit: MemoryEntry, nowMs: Long): String {
         val place = hit.place.replaceFirstChar { it.titlecase(TR) }
-        val ago = ago(nowMs - hit.timeMs)
-        return "$place, $ago" + if (hit.maybe) " (belki)" else ""
+        return "$place, ${ago(nowMs - hit.timeMs)}" + if (hit.maybe) " (belki)" else ""
     }
 
     private fun ago(ms: Long): String {

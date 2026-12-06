@@ -56,7 +56,7 @@ data class CompensationMsg(val profile: CompensationProfile) : Msg()
 data class SpeakMsg(val text: String) : Msg()
 
 @Serializable @SerialName("earcon")
-data class EarconMsg(val tone: EarconTone, val pan: Double, val intensity: Double = 0.5) : Msg()
+data class EarconMsg(val tone: EarconTone, val pan: Double, val intensity: Double = 0.5, val pulses: Int = 1) : Msg()
 
 @Serializable @SerialName("clear")
 data object ClearMsg : Msg()

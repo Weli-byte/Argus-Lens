@@ -22,6 +22,7 @@ class GlassEngine(
     val audit: AuditLog = InMemoryAuditLog(),
     val router: ProviderRouter = ProviderRouter(emptyList(), cfg),
     private val zone: ZoneId = ZoneId.systemDefault(),
+    lensStore: LensMemoryStore? = null,
 ) {
     private val tracker = DrivingLevelTracker(cfg)
     private val attention = AttentionBudget(cfg)
@@ -37,7 +38,10 @@ class GlassEngine(
     /** Kullanıcının kendi girdiği kısa profil notu; sağlayıcı bağlamına eklenir (kişiselleştirme, yerel). */
     var profileNote: String = ""
     private val compensation = Compensation(cfg)
-    val memory = LensMemory(cfg)
+    val memory = LensMemory(cfg, lensStore)
+
+    /** Kullanıcının seçtiği oda ("Mutfak"); yüzey bulunamazsa Lens Belleği yeri olarak kullanılır. */
+    var currentRoom: String? = null
 
     var sensors = SensorSnapshot(speedKmh = 0.0, inVehicle = false, inMeeting = false)
         private set
@@ -114,11 +118,12 @@ class GlassEngine(
     fun onDetections(raw: List<RawDetection>, place: String? = null) {
         val t = now()
         val judged = GlassBox.frame(raw, cfg)
-        if (place != null) {
-            for (d in raw) {
-                val best = d.candidates.maxByOrNull { it.conf } ?: continue
-                memory.record(best.name, place, t, maybe = !GlassBox.judge(d, cfg).certain)
-            }
+        // Lens Belleği: her nesne için yer = üstünde durduğu yüzey > seçili oda > büyük nesnenin yanı
+        val named = raw.mapNotNull { d -> d.candidates.maxByOrNull { it.conf }?.let { it.name to d.box } }
+        for (d in raw) {
+            val best = d.candidates.maxByOrNull { it.conf } ?: continue
+            val where = place ?: PlaceInference.placeFor(best.name to d.box, named, currentRoom)
+            memory.record(best.name, where, t, maybe = !GlassBox.judge(d, cfg).certain)
         }
         recentObjects = judged.filter { it.certain }.mapNotNull { it.name }
         val comp = compensation.apply(profile, judged, t)
@@ -163,8 +168,27 @@ class GlassEngine(
         maxLines = CardFormatter.maxLinesFor(driving, cfg), maxChars = cfg.maxLineChars, profileNote = profileNote,
     )
 
+    /**
+     * "Anahtarım nerede?" gibi soruları telefonda, Lens Belleğinden cevaplar (ağa çıkmaz). Cevaplandıysa true.
+     * Bulunamazsa false döner ve soru sunucuya/sağlayıcıya gider (kişisel bellekte ipucu olabilir).
+     */
+    fun answerFromLensMemory(question: String): Boolean {
+        if (!memory.isWhereQuestion(question)) return false
+        val hit = memory.find(question, now()) ?: return false
+        val text = memory.format(hit, now())
+        val lines = CardFormatter.wrap(text, CardFormatter.maxLinesFor(driving, cfg), cfg.maxLineChars)
+        val ans = ProviderAnswer(text, "lens-bellegi", confidence = if (hit.maybe) null else 1.0, route = "lens belleği")
+        notify("Lens Belleği", lines, Importance.HIGH, speakText = text)
+        lastLocalAnswer = ans
+        return true
+    }
+
+    var lastLocalAnswer: ProviderAnswer? = null
+        private set
+
     /** Engelleyen kolaylık: sor ve göster. Android'de ağ çağrısı arka planda `router.askForCard` ile yapılır. */
     fun ask(question: String): ProviderAnswer {
+        if (answerFromLensMemory(question)) return lastLocalAnswer!!
         val shaped = try {
             router.askForCard(question, askContext())
         } catch (e: Exception) {
