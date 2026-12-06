@@ -35,6 +35,10 @@ GEMINI_COOLDOWN = float(os.environ.get("GLASS_GEMINI_COOLDOWN", "600"))
 _cool_until: dict[str, float] = {}
 GEMINI_TIMEOUT = float(os.environ.get("GLASS_GEMINI_TIMEOUT", "8"))
 LOCAL_TIMEOUT = float(os.environ.get("GLASS_LOCAL_TIMEOUT", "25"))
+# Ölçüm (S4): gemma4:e2b sıcakken 0.3-0.5 sn ve hassas sorularda 6/6 doğru; daha küçük modeller (qwen2.5:1.5b,
+# qwen3:1.7b, gemma3:1b) ya fıstık alerjisi sorusunu kaçırdı ya da çoğu soruda "Bilmiyorum" dedi. Asıl gecikme
+# modelin bellekten atılıp yeniden yüklenmesiydi; bu yüzden model bellekte tutulur ve açılışta ısıtılır.
+LOCAL_KEEP_ALIVE = os.environ.get("GLASS_LOCAL_KEEP_ALIVE", "30m")
 
 FEEDBACK_TAGS = {"kisa": "Daha kısa", "uzun": "Daha açıklayıcı", "resmi": "Daha resmî", "samimi": "Daha samimi",
                  "yanlis": "Yanlış", "faydali": "Faydalı"}
@@ -115,7 +119,7 @@ def cosine(a: list[float], b: list[float]) -> float:
 def embed(texts: list[str]) -> list[list[float]] | None:
     """Ollama embeddinggemma (yerel; metin sunucudan çıkmaz). Yoksa None."""
     try:
-        body = json.dumps({"model": EMBED_MODEL, "input": texts}).encode()
+        body = json.dumps({"model": EMBED_MODEL, "input": texts, "keep_alive": LOCAL_KEEP_ALIVE}).encode()
         req = urllib.request.Request(f"{OLLAMA}/api/embed", body, {"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=15) as r:
             return json.loads(r.read())["embeddings"]
@@ -229,7 +233,7 @@ def local_available() -> bool:
 
 
 def local_chat(system: str, user: str, max_tokens: int = 160) -> str:
-    body = {"model": LOCAL_MODEL, "stream": False, "think": False,
+    body = {"model": LOCAL_MODEL, "stream": False, "think": False, "keep_alive": LOCAL_KEEP_ALIVE,
             "options": {"num_predict": max_tokens, "temperature": 0.3, "repeat_penalty": 1.3},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
     req = urllib.request.Request(f"{OLLAMA}/api/chat", json.dumps(body).encode(), {"Content-Type": "application/json"})
@@ -238,6 +242,17 @@ def local_chat(system: str, user: str, max_tokens: int = 160) -> str:
             return json.loads(r.read())["message"]["content"].strip()
     except Exception:
         raise ProviderError("LOCAL_UNAVAILABLE") from None
+
+
+def warm_up() -> None:
+    """Sunucu açılışında yerel modelleri GPU'ya yükler; ilk hassas soru beklemesin. Hata olursa sessizce geçer."""
+    if not local_available():
+        return
+    try:
+        local_chat("Kısa cevap ver.", "Merhaba", max_tokens=4)
+    except ProviderError:
+        pass
+    embed(["ısınma"])
 
 
 # =============================================================================

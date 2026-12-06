@@ -14,7 +14,7 @@ if (-not $env:GLASS_STT_MODEL) {
     $local = Join-Path $env:USERPROFILE ".cache\glass\whisper-large-v3-turbo"
     if (Test-Path (Join-Path $local "model.safetensors")) { $env:GLASS_STT_MODEL = $local }
 }
-if (-not $env:GLASS_LOCAL_MODEL) { $env:GLASS_LOCAL_MODEL = "qwen2.5:1.5b" }
+if (-not $env:GLASS_LOCAL_MODEL) { $env:GLASS_LOCAL_MODEL = "gemma4:e2b" }  # S4 ölçümü: docs/S4_RAPOR.md
 $env:GLASS_LENS_HOST = "127.0.0.1"
 $env:GLASS_LENS_PORT = "8095"
 

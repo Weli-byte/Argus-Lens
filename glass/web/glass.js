@@ -130,16 +130,18 @@ function drawBoxes(objects) {
     if (o.dashed) r.classList.add("dashed");
     svg.appendChild(r);
     const label = o.label;
-    const tw = label.length * 11 + 12;
-    const ly = y >= 30 ? y - 30 : Math.min(570, y + h + 2); // üstte yer yoksa kutunun altına
+    const charW = state.profile === "lowcontrast" ? 16 : 11; // düşük kontrastta yazı 28px
+    const tw = label.length * charW + 12;
+    const lh = state.profile === "lowcontrast" ? 36 : 28;
+    const ly = y >= lh + 2 ? y - lh - 2 : Math.min(600 - lh, y + h + 2); // üstte yer yoksa kutunun altına
     const lx = Math.max(0, Math.min(x, 600 - tw));          // sağ kenardan taşmasın
     const bg = document.createElementNS(NS, "rect");
     bg.setAttribute("class", "label-bg");
     bg.setAttribute("x", lx); bg.setAttribute("y", ly);
-    bg.setAttribute("width", tw); bg.setAttribute("height", 28); bg.setAttribute("rx", 4);
+    bg.setAttribute("width", tw); bg.setAttribute("height", lh); bg.setAttribute("rx", 4);
     svg.appendChild(bg);
     const t = document.createElementNS(NS, "text");
-    t.setAttribute("x", lx + 6); t.setAttribute("y", ly + 21);
+    t.setAttribute("x", lx + 6); t.setAttribute("y", ly + lh - 7);
     t.textContent = label;
     svg.appendChild(t);
   }
@@ -232,20 +234,27 @@ function earcon(msg) {
     edge.classList.add("on");
     setTimeout(() => edge.classList.remove("on"), 1200);
   }
+  const pulses = Math.max(1, Math.min(3, Number(msg.pulses) || 1));
+  // Test/denetim için son çalınan uzamsal ses (tarayıcı dışı doğrulama)
+  window.__lastEarcon = { pan, pulses, tone: msg.tone };
   if (!ctx) return;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
   const panner = ctx.createStereoPanner();
-  osc.frequency.value = TONES[msg.tone] || 600;
   panner.pan.value = pan;
+  panner.connect(ctx.destination);
   const vol = 0.08 + 0.2 * Math.max(0, Math.min(1, Number(msg.intensity) || 0.5));
-  const t = ctx.currentTime;
-  gain.gain.setValueAtTime(0, t);
-  gain.gain.linearRampToValueAtTime(vol, t + 0.02);
-  gain.gain.linearRampToValueAtTime(0, t + 0.25);
-  osc.connect(gain).connect(panner).connect(ctx.destination);
-  osc.start(t);
-  osc.stop(t + 0.3);
+  // Yakın nesne: 2-3 kısa darbe (tekrar sıklığı artar); yanıp sönme yok, yalnızca ses.
+  for (let i = 0; i < pulses; i++) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.frequency.value = TONES[msg.tone] || 600;
+    const t = ctx.currentTime + i * 0.18;
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(vol, t + 0.02);
+    gain.gain.linearRampToValueAtTime(0, t + 0.12);
+    osc.connect(gain).connect(panner);
+    osc.start(t);
+    osc.stop(t + 0.15);
+  }
 }
 
 function speak(text) {

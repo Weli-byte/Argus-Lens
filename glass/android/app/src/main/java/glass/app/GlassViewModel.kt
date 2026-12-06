@@ -89,7 +89,7 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
     /** Kalıcı denetim kaydı (Room). */
     private val auditLog = RoomAuditLog(app)
 
-    private val engine: GlassEngine = GlassEngine(transport, executor, audit = auditLog).also { e ->
+    private val engine: GlassEngine = GlassEngine(transport, executor, audit = auditLog, lensStore = RoomLensStore(app)).also { e ->
         e.onPhoneNotice = { notice(it) }
     }
 
@@ -202,6 +202,41 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun clearAudit() { auditLog.clear(); sync() }
+
+    // =====================================================================
+    // Sprint 4: Lens Belleği ayarları
+    // =====================================================================
+
+    var lensTtlHours by mutableStateOf(prefs.getInt("lensTtlH", 24))
+        private set
+    var lensRoom by mutableStateOf(prefs.getString("lensRoom", "") ?: "")
+        private set
+    val lensEntries = mutableStateListOf<glass.core.MemoryEntry>()
+
+    init {
+        engine.memory.ttlMs = lensTtlHours * 3_600_000L
+        engine.currentRoom = lensRoom.ifBlank { null }
+    }
+
+    fun updateLensTtl(hours: Int) {
+        lensTtlHours = hours.coerceIn(1, 24 * 7)
+        prefs.edit().putInt("lensTtlH", lensTtlHours).apply()
+        engine.memory.ttlMs = lensTtlHours * 3_600_000L
+        refreshLens()
+    }
+
+    fun updateLensRoom(name: String) {
+        lensRoom = name.trim()
+        prefs.edit().putString("lensRoom", lensRoom).apply()
+        engine.currentRoom = lensRoom.ifBlank { null }
+    }
+
+    fun refreshLens() {
+        lensEntries.clear()
+        lensEntries.addAll(engine.memory.all(System.currentTimeMillis()).asReversed())
+    }
+
+    fun clearLens() { engine.memory.clearAll(); refreshLens(); notice("Lens Belleği silindi.") }
 
     /** Günlük dışa aktarma metni (paylaşım menüsüyle; dosyaya yazılmaz). */
     fun auditExport(format: String, kinds: Set<String>): String {
@@ -400,6 +435,12 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
     /** Fısılda-Sor: bağlam ana iş parçacığında alınır, ağ çağrısı arka planda, gösterim yine ana iş parçacığında. */
     fun ask(question: String) {
         if (question.isBlank() || askBusy) return
+        // "Anahtarım nerede?": önce telefondaki Lens Belleği (ağa çıkmaz)
+        if (engine.answerFromLensMemory(question)) {
+            val a = engine.lastLocalAnswer!!
+            lastAnswer = a.text; lastRoute = a.route; feedbackSent = false
+            sync(); return
+        }
         askBusy = true
         val ctx = engine.askContext()
         background.execute {

@@ -192,6 +192,9 @@ private fun SettingsTab(vm: GlassViewModel) {
                 OutlinedButton(onClick = vm::disconnect) { Text("Bağlantıyı kes") }
             }
         }
+        Section("Lens Belleği") {
+            LensMemorySettings(vm)
+        }
         Section("Kişiselleştirme") {
             AboutMe(vm)
         }

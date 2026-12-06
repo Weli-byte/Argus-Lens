@@ -244,3 +244,29 @@ fun WerTool(vm: GlassViewModel) {
         }
     }
 }
+
+
+/** Lens Belleği (telefonda): oda, saklama süresi, kayıtlar, hepsini sil. */
+@Composable
+fun LensMemorySettings(vm: GlassViewModel) {
+    LaunchedEffect(Unit) { vm.refreshLens() }
+    var room by remember { mutableStateOf(vm.lensRoom) }
+    var ttl by remember { mutableStateOf(vm.lensTtlHours.toString()) }
+    Text(
+        "Fotoğraf saklanmaz; yalnızca nesne adı, yer ve zaman bu telefonda tutulur. Kişiler kaydedilmez.",
+        style = MaterialTheme.typography.bodySmall,
+    )
+    OutlinedTextField(room, { room = it }, label = { Text("Şu an bulunduğum oda (ör. Mutfak)") }, modifier = Modifier.fillMaxWidth())
+    OutlinedTextField(ttl, { ttl = it.filter(Char::isDigit) }, label = { Text("Saklama süresi (saat, en fazla 168)") }, modifier = Modifier.fillMaxWidth())
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { vm.updateLensRoom(room); vm.updateLensTtl(ttl.toIntOrNull() ?: 24) }) { Text("Kaydet") }
+        OutlinedButton(onClick = vm::refreshLens) { Text("Yenile") }
+        OutlinedButton(onClick = vm::clearLens) { Text("Hepsini sil") }
+    }
+    Text("${vm.lensEntries.size} kayıt", style = MaterialTheme.typography.titleSmall)
+    val fmt = remember { java.text.SimpleDateFormat("HH:mm", java.util.Locale.forLanguageTag("tr")) }
+    vm.lensEntries.take(30).forEach { e ->
+        Text("${fmt.format(java.util.Date(e.timeMs))}  ${e.objectName} — ${e.place}" + if (e.maybe) " (belki)" else "",
+            style = MaterialTheme.typography.bodySmall)
+    }
+}

@@ -12,6 +12,8 @@ import androidx.room.RoomDatabase
 import glass.core.AuditEntry
 import glass.core.AuditKind
 import glass.core.AuditLog
+import glass.core.LensMemoryStore
+import glass.core.MemoryEntry
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 
@@ -42,9 +44,59 @@ interface AuditDao {
     @Query("DELETE FROM audit") fun clear()
 }
 
-@Database(entities = [AuditRow::class], version = 1, exportSchema = false)
+/** Lens Belleği (SPEC 6.6): yalnızca nesne adı, yer, zaman, "belki". Kare/görüntü yok; telefonda kalır. */
+@Entity(tableName = "lens_memory")
+data class LensRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val objectName: String,
+    val place: String,
+    val timeMs: Long,
+    val maybe: Boolean,
+) {
+    fun toEntry() = MemoryEntry(objectName, place, timeMs, maybe)
+}
+
+@Dao
+interface LensDao {
+    @Insert fun insert(row: LensRow)
+    @Query("SELECT * FROM lens_memory ORDER BY timeMs") fun all(): List<LensRow>
+    @Query("DELETE FROM lens_memory WHERE timeMs < :cutoff") fun deleteOlderThan(cutoff: Long)
+    @Query("DELETE FROM lens_memory") fun clear()
+}
+
+@Database(entities = [AuditRow::class, LensRow::class], version = 2, exportSchema = false)
 abstract class GlassDb : RoomDatabase() {
     abstract fun audit(): AuditDao
+    abstract fun lens(): LensDao
+
+    companion object {
+        private val V1_TO_V2 = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS lens_memory (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "objectName TEXT NOT NULL, place TEXT NOT NULL, timeMs INTEGER NOT NULL, maybe INTEGER NOT NULL)"
+                )
+            }
+        }
+        @Volatile private var instance: GlassDb? = null
+        fun get(context: Context): GlassDb = instance ?: synchronized(this) {
+            instance ?: Room.databaseBuilder(context.applicationContext, GlassDb::class.java, "argus_glass.db")
+                .addMigrations(V1_TO_V2)
+                // Lens Belleği ilk açılışta yüklenir (çekirdek eşzamanlı okur); tablo küçük.
+                .allowMainThreadQueries()
+                .build().also { instance = it }
+        }
+    }
+}
+
+/** Çekirdeğin `LensMemoryStore`'u: yazma/silme arka planda, okuma açılışta bir kez. */
+class RoomLensStore(context: Context) : LensMemoryStore {
+    private val dao = GlassDb.get(context).lens()
+    private val io = Executors.newSingleThreadExecutor()
+    override fun loadAll(): List<MemoryEntry> = dao.all().map { it.toEntry() }
+    override fun insert(entry: MemoryEntry) { io.execute { dao.insert(LensRow(0, entry.objectName, entry.place, entry.timeMs, entry.maybe)) } }
+    override fun deleteOlderThan(cutoffMs: Long) { io.execute { dao.deleteOlderThan(cutoffMs) } }
+    override fun clear() { io.execute { dao.clear() } }
 }
 
 /**
@@ -52,7 +104,7 @@ abstract class GlassDb : RoomDatabase() {
  * böylece günlük ve "bugün ekran açık süresi" uygulama kapanıp açılınca korunur.
  */
 class RoomAuditLog(context: Context, private val retentionMs: Long = 30L * 24 * 3600 * 1000) : AuditLog {
-    private val dao = Room.databaseBuilder(context, GlassDb::class.java, "argus_glass.db").build().audit()
+    private val dao = GlassDb.get(context).audit()
     private val io = Executors.newSingleThreadExecutor()
     private val cache = CopyOnWriteArrayList<AuditEntry>()
     @Volatile var loaded = false

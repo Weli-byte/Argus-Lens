@@ -240,3 +240,21 @@ def test_gemini_rotation_skips_rate_limited_models(monkeypatch):
     calls.clear()
     personal.gemini_chat("s", "u", once=once, now=lambda: t["now"])
     assert calls[0] == personal.GEMINI_MODELS[0]
+
+
+def test_local_model_kept_in_memory(monkeypatch):
+    sent = {}
+
+    class R:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): return b'{"message":{"content":"Tamam"}}'
+
+    def fake_urlopen(req, timeout=0):
+        import json as _j
+        sent.update(_j.loads(req.data))
+        return R()
+
+    monkeypatch.setattr(personal.urllib.request, "urlopen", fake_urlopen)
+    assert personal.local_chat("s", "u") == "Tamam"
+    assert sent["keep_alive"] == personal.LOCAL_KEEP_ALIVE and sent["think"] is False

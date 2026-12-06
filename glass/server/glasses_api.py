@@ -196,6 +196,8 @@ def create_app(preload: bool = True) -> FastAPI:
                 await run_in_threadpool(lens_detector.get_detector().load)
             except Exception as exc:
                 logger.error("model ön yüklemesi başarısız: %s", exc.__class__.__name__)
+            from glass.server.personal import warm_up
+            await run_in_threadpool(warm_up)
         yield
 
     a = FastAPI(title="Argus Glass görü", lifespan=lifespan)
