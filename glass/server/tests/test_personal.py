@@ -258,3 +258,24 @@ def test_local_model_kept_in_memory(monkeypatch):
     monkeypatch.setattr(personal.urllib.request, "urlopen", fake_urlopen)
     assert personal.local_chat("s", "u") == "Tamam"
     assert sent["keep_alive"] == personal.LOCAL_KEEP_ALIVE and sent["think"] is False
+
+
+def test_plan_uses_memory_and_keeps_contact_local(env):
+    c, gem, loc, state = env
+    c.post("/glasses/me/facts", json={"text": "Hocamın e-postası ayse.yilmaz@uni.edu"})
+    loc.reply = '{"type":"mail","to":"ayse.yilmaz@uni.edu","subject":"Plan","body":"Ekte."}'
+    r = c.post("/glasses/plan", json={"command": "Hocaya planı gönder", "system": "Şemaya uygun JSON yaz."}).json()
+    assert r["route"] == "yerel" and "ayse.yilmaz@uni.edu" in r["text"]
+    assert "ayse.yilmaz" in loc.calls[-1]           # bellekteki adres yerel modele verildi
+    assert all("ayse.yilmaz" not in call for call in gem.calls)  # dışarı gitmedi
+
+
+def test_plan_without_sensitive_goes_to_gemini_and_blocks_when_local_down(env):
+    c, gem, loc, state = env
+    gem.reply = '{"type":"not","text":"süt al"}'
+    r = c.post("/glasses/plan", json={"command": "Süt almayı not al", "system": "Şemaya uygun JSON yaz."}).json()
+    assert r["route"] == "gemini" and "süt al" in r["text"]
+    c.post("/glasses/me/facts", json={"text": "Annemin telefonu 0532 111 22 33"})
+    state["local_ok"] = False
+    r = c.post("/glasses/plan", json={"command": "Annemin telefonuna not ekle", "system": "Şemaya uygun JSON yaz."}).json()
+    assert r["route"] == "engellendi" and '"eksik"' in r["text"]

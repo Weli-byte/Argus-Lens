@@ -232,8 +232,9 @@ def local_available() -> bool:
         return False
 
 
-def local_chat(system: str, user: str, max_tokens: int = 160) -> str:
+def local_chat(system: str, user: str, max_tokens: int = 160, json_mode: bool = False) -> str:
     body = {"model": LOCAL_MODEL, "stream": False, "think": False, "keep_alive": LOCAL_KEEP_ALIVE,
+            **({"format": "json"} if json_mode else {}),
             "options": {"num_predict": max_tokens, "temperature": 0.3, "repeat_penalty": 1.3},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
     req = urllib.request.Request(f"{OLLAMA}/api/chat", json.dumps(body).encode(), {"Content-Type": "application/json"})
@@ -385,3 +386,47 @@ def ask(vault: UserVault, question: str, ctx: AskContext,
     return {"lines": fit_card(text, ctx.max_lines, ctx.max_chars), "route": route, "used_facts": [f.id for f in used],
             "privacy_note": note, "question": q, "corrected": q != question.strip(),
             "ms": int((time.monotonic() - t0) * 1000)}
+
+
+# =============================================================================
+# S5: komut -> eylem planı (JSON). Doğrulama telefonda (ActionPlanner.parse); burası yalnızca bağlam ekler.
+# =============================================================================
+
+def plan(vault: UserVault, command: str, system: str, gemini=gemini_chat, local=local_chat, local_ok=local_available) -> dict:
+    """Komutu, kişisel bellekteki ilgili bilgilerle (ör. "Hocamın e-postası ...") birlikte modele verir.
+
+    Hassas bilgi (e-posta, telefon, adres = iletişim/konum) kullanılacaksa YALNIZCA yerel model; yoksa Gemini
+    (adlar takma adla). Hiçbir eylem burada çalışmaz; dönen metin yalnızca bir öneridir.
+    """
+    t0 = time.monotonic()
+    vocab = vault.vocab()
+    cmd = correct_with_vocab(command.strip(), [v.word for v in vocab])
+    facts = vault.facts(with_embeddings=True)
+    used = [f for f, _ in retrieve(cmd, facts, k=4, min_score=0.2)]
+    # Kişiye yönelik komutlarda (hocaya, annemin...) Türkçe ek yüzünden 5 harflik kök tutmayabilir: 4 harfle de bak.
+    roots = {w[:4] for w in re.findall(r"[a-zçğıöşü]+", privacy.tr_lower(cmd)) if len(w) >= 4}
+    for f in facts:
+        if f not in used and len(used) < 6 and roots & {w[:4] for w in re.findall(r"[a-zçğıöşü]+", privacy.tr_lower(f.text)) if len(w) >= 4}:
+            used.append(f)
+    facts_txt = ("\nKullanıcı hakkında bilinenler (alıcı adresi vb. için kullan): " + " ".join(f"- {f.text}" for f in used)) if used else ""
+    private = privacy.classify(cmd).sensitive or any(f.sensitive for f in used)
+    route = ""
+    if private:
+        if not local_ok():
+            return {"text": '{"type":"eksik","question":"Bu komut kişisel bilgi gerektiriyor; yerel model kapalı. E-posta adresini söyler misiniz?"}',
+                    "route": "engellendi", "used_facts": [], "ms": int((time.monotonic() - t0) * 1000)}
+        text = local(system + facts_txt, cmd, 300, True)
+        route = "yerel"
+    else:
+        names = privacy.extract_names([f.text for f in used], [v.word for v in vocab if v.is_name])
+        sys_p, mapping = privacy.pseudonymize(system + facts_txt, names)
+        cmd_p, mapping = privacy.pseudonymize(cmd, names, mapping)
+        try:
+            text = privacy.restore(gemini(sys_p, cmd_p), mapping)
+            route = "gemini"
+        except ProviderError:
+            if not local_ok():
+                raise
+            text = local(system + facts_txt, cmd, 300, True)
+            route = "yerel (yedek)"
+    return {"text": text, "route": route, "used_facts": [f.id for f in used], "ms": int((time.monotonic() - t0) * 1000)}

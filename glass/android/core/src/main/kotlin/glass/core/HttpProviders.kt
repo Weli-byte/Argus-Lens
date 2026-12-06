@@ -213,6 +213,8 @@ class HttpAiProvider(
     override fun ask(question: String, context: AskContext): ProviderAnswer =
         ProviderAnswer(call(Prompts.system(context, context.maxLines, context.maxChars), question), id, confidence = null)
 
+    override fun complete(system: String, user: String): String? = call(system, user)
+
     override fun summarize(text: String, maxLines: Int, maxChars: Int): String? =
         call("Kısa ve Türkçe özet yazan bir yardımcısın.", Prompts.summarize(text, maxLines, maxChars))
 

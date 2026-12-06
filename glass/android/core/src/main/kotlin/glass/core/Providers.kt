@@ -44,6 +44,8 @@ interface AiProvider {
     fun ask(question: String, context: AskContext): ProviderAnswer
     /** Uzun metni satır sınırına özetler; desteklemiyorsa null. */
     fun summarize(text: String, maxLines: Int, maxChars: Int): String? = null
+    /** Ham tamamlama (eylem planlama için JSON). Desteklemiyorsa null. */
+    fun complete(system: String, user: String): String? = null
     /** Bu sağlayıcıya özel zaman aşımı (ör. sunucu yolu yerel modele düşebilir); null ise genel ayar. */
     val timeoutMs: Long? get() = null
 }

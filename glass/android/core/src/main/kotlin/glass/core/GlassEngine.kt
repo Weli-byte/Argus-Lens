@@ -5,6 +5,10 @@ import java.time.ZoneId
 
 enum class MicPurpose { USER_QUESTION, AMBIENT }
 
+const val UNKNOWN_SENSORS_PHONE =
+    "Hareket bilgisi yok; güvenlik için gözlük ekranı kapalı. Sensör izinlerini verin ya da Elle moda geçip 'Araçtayım'ı kapatın."
+const val UNKNOWN_SENSORS_SPEAK = "Hareket bilgisi yok, güvenlik için ekran kapalı."
+
 fun interface Clock {
     fun nowMs(): Long
     companion object { val SYSTEM = Clock { System.currentTimeMillis() } }
@@ -16,7 +20,7 @@ fun interface Clock {
  */
 class GlassEngine(
     private val transport: Transport,
-    executor: ActionExecutor,
+    platform: Platform,
     val cfg: GlassConfig = GlassConfig(),
     private val clock: Clock = Clock.SYSTEM,
     val audit: AuditLog = InMemoryAuditLog(),
@@ -32,7 +36,7 @@ class GlassEngine(
 
     // Onaylanan eylem tek yoldan çalışır; rızalı mod da bu yoldan açılır (dış etkisi olmayan iç eylem).
     private val consent = ConsentManager({ a ->
-        if (a is Action.EnableListening) listeningMode = true else executor.execute(a)
+        if (a is Action.EnableListening) listeningMode = true else platform.perform(a)
     }, audit, cfg)
 
     /** Kullanıcının kendi girdiği kısa profil notu; sağlayıcı bağlamına eklenir (kişiselleştirme, yerel). */
@@ -96,6 +100,12 @@ class GlassEngine(
         consent.tick(now())?.let(::handleConsent)
     }
 
+    /** Sensörler bilinmediği için kısıtlı seviyedeyken bir kez açıklama yapılır (karar: güvenli taraf, 7 Aralık 2026). */
+    private var unknownNoticeGiven = false
+
+    private fun sensorsUnknown(): Boolean =
+        sensors.inVehicle == null || sensors.speedKmh == null
+
     private fun refresh() {
         val before = driving
         val after = tracker.update(DrivingPolicy.level(sensors, cfg), now())
@@ -103,6 +113,15 @@ class GlassEngine(
             audit.add(AuditEntry(now(), AuditKind.DRIVING, "$before -> $after", after.name))
             transport.send(DrivingMsg(after))
             if (!after.screenAllowed) transport.send(ClearMsg)
+        }
+        if (sensorsUnknown() && !after.screenAllowed) {
+            if (!unknownNoticeGiven) {
+                unknownNoticeGiven = true
+                onPhoneNotice(UNKNOWN_SENSORS_PHONE)
+                transport.send(SpeakMsg(UNKNOWN_SENSORS_SPEAK))
+            }
+        } else if (!sensorsUnknown()) {
+            unknownNoticeGiven = false
         }
         attention.flushSummary(ctx())?.let { draw(it) }
     }
@@ -236,6 +255,26 @@ class GlassEngine(
         if (msg == null) onPhoneNotice("Sürüş nedeniyle ertelendi: ${action.toCard().title}")
         else draw(msg)
         return msg
+    }
+
+    /**
+     * Komut planının sonucu: hazırsa onay kartı (eylem ancak pinch ile çalışır); bilgi eksikse kısa soru;
+     * reddedildiyse açıklama. Hiçbir yolda eylem doğrudan çalışmaz.
+     */
+    fun handlePlan(result: PlanResult): ConsentMsg? = when (result) {
+        is PlanResult.Ready -> requestAction(result.action)
+        is PlanResult.NeedsInfo -> {
+            onPhoneNotice(result.question)
+            notify("Soru", CardFormatter.wrap(result.question, CardFormatter.maxLinesFor(driving, cfg), cfg.maxLineChars),
+                Importance.HIGH, speakText = result.question)
+            null
+        }
+        is PlanResult.Rejected -> {
+            onPhoneNotice(result.reason)
+            notify("Yapılamadı", CardFormatter.wrap(result.reason, CardFormatter.maxLinesFor(driving, cfg), cfg.maxLineChars),
+                Importance.NORMAL, speakText = result.reason)
+            null
+        }
     }
 
     private fun handleConsent(o: ConsentOutcome) {

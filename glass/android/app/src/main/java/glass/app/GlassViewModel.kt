@@ -10,7 +10,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import glass.core.Action
-import glass.core.ActionExecutor
+import glass.core.ActionPlanner
+import glass.core.PlanResult
 import glass.core.AuditEntry
 import glass.core.Candidate
 import glass.core.CompensationProfile
@@ -83,13 +84,14 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
         onDisconnected = { engine.onDisconnected(); sync() },
     )
 
-    /** Sprint 0: eylem gerçek dış etki yapmaz; yalnızca bildirim. Gerçek Intent'ler Sprint 5'te. */
-    private val executor: ActionExecutor = ActionExecutor { action -> notice("Eylem çalıştı (deneme): ${action.toCard().title}") }
+    /** Sprint 5: gerçek eylemler (mail taslağı / takvim ekranı / not). Yalnızca onaylı sonuçla çağrılır. */
+    private val platform = AndroidPlatform(app, { notice(it) }, { refreshNotes() })
+    val notes = mutableStateListOf<String>()
 
     /** Kalıcı denetim kaydı (Room). */
     private val auditLog = RoomAuditLog(app)
 
-    private val engine: GlassEngine = GlassEngine(transport, executor, audit = auditLog, lensStore = RoomLensStore(app)).also { e ->
+    private val engine: GlassEngine = GlassEngine(transport, platform, audit = auditLog, lensStore = RoomLensStore(app)).also { e ->
         e.onPhoneNotice = { notice(it) }
     }
 
@@ -300,6 +302,41 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
         engine.requestAction(Action.DraftEmail("hoca@ornek.edu", "Proje planı", "Plan ektedir.", "plan.pdf"))
         sync()
     }
+
+    // =====================================================================
+    // Sprint 5: komut -> plan -> onay kartı -> (pinch) -> eylem
+    // =====================================================================
+
+    var commandBusy by mutableStateOf(false)
+        private set
+    var commandStatus by mutableStateOf("")
+        private set
+
+    /** "Hocaya planı gönder": plan arka planda üretilir; eylem ancak gözlükte pinch ile çalışır. */
+    fun runCommand(command: String) {
+        if (command.isBlank() || commandBusy) return
+        commandBusy = true
+        commandStatus = "Komut işleniyor…"
+        val providers = buildProviders()
+        background.execute {
+            val result = ActionPlanner.plan(command.trim(), providers)
+            main.post {
+                commandBusy = false
+                commandStatus = when (result) {
+                    is PlanResult.Ready -> "Gözlükte onay kartı: pinch = onay, çift pinch = ret (20 sn)."
+                    is PlanResult.NeedsInfo -> "Soru: ${result.question}"
+                    is PlanResult.Rejected -> result.reason
+                }
+                engine.handlePlan(result)
+                sync()
+            }
+        }
+    }
+
+    fun startVoiceCommand() = startVoiceQuestion { text -> runCommand(text) }
+
+    fun refreshNotes() { notes.clear(); notes.addAll(platform.notes()) }
+    fun deleteNote(i: Int) { platform.deleteNote(i); refreshNotes() }
 
     // =====================================================================
     // Sprint 2: yapay zekâ sağlayıcıları, Fısılda-Sor, rızalı mod

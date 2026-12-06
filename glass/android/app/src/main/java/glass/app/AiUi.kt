@@ -270,3 +270,33 @@ fun LensMemorySettings(vm: GlassViewModel) {
             style = MaterialTheme.typography.bodySmall)
     }
 }
+
+
+/** Sprint 5: serbest komut (mail taslağı / takvim / not). Eylem yalnızca gözlükte pinch ile çalışır. */
+@Composable
+fun CommandControls(vm: GlassViewModel) {
+    var command by remember { mutableStateOf("") }
+    val speak = rememberMicPermission { vm.startVoiceCommand() }
+    OutlinedTextField(command, { command = it }, label = { Text("ör. Hocaya planı gönder") }, modifier = Modifier.fillMaxWidth())
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(enabled = !vm.commandBusy, onClick = { vm.runCommand(command) }) { Text(if (vm.commandBusy) "İşleniyor…" else "Komutu çalıştır") }
+        OutlinedButton(enabled = !vm.commandBusy, onClick = speak) { Text("Sesle") }
+    }
+    if (vm.commandStatus.isNotEmpty()) Text(vm.commandStatus, style = MaterialTheme.typography.bodySmall)
+    Text(
+        "Yalnızca mail taslağı, takvim ve not. Mail gönderilmez: taslak açılır, son 'Gönder' sizde.",
+        style = MaterialTheme.typography.bodySmall,
+    )
+}
+
+@Composable
+fun NotesList(vm: GlassViewModel) {
+    LaunchedEffect(Unit) { vm.refreshNotes() }
+    if (vm.notes.isEmpty()) Text("Henüz not yok.", style = MaterialTheme.typography.bodySmall)
+    vm.notes.forEachIndexed { i, n ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(n, modifier = Modifier.weight(1f))
+            TextButton(onClick = { vm.deleteNote(i) }) { Text("Sil") }
+        }
+    }
+}

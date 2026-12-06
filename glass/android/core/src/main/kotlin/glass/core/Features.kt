@@ -17,14 +17,22 @@ sealed class Action {
     abstract val kind: String
     abstract fun toCard(): ActionCard
 
+    /**
+     * E-posta TASLAĞI: gönderilmez; telefonda e-posta uygulamasının taslak penceresi açılır, son "Gönder"i kullanıcı basar.
+     * Android Intent dosya ekleyemediği için ek varsa kartta "(elle ekle)" yazar: kart, eylemin yapacağını birebir söyler.
+     */
     data class DraftEmail(val to: String, val subject: String, val body: String, val attachmentName: String? = null) : Action() {
         override val kind = "mail_taslagi"
-        override fun toCard() = ActionCard("Mail taslağı", listOf("Kime: $to", "Konu: $subject", "Ek: ${attachmentName ?: "yok"}"))
+        override fun toCard() = ActionCard(
+            "Mail taslağı",
+            listOf("Kime: $to", "Konu: $subject", "Ek: " + (attachmentName?.let { "$it (elle ekle)" } ?: "yok")),
+        )
     }
 
+    /** Takvim etkinliği: davet gönderilmez; takvim uygulamasının ekleme ekranı dolu açılır. Zamanlar ISO (2026-12-07T15:00). */
     data class CalendarEvent(val title: String, val start: String, val end: String, val location: String? = null) : Action() {
         override val kind = "takvim"
-        override fun toCard() = ActionCard("Takvim etkinliği", listOf(title, "$start – $end", "Yer: ${location ?: "yok"}"))
+        override fun toCard() = ActionCard("Takvim etkinliği", listOf(title, TimeText.range(start, end), "Yer: ${location ?: "yok"}"))
     }
 
     /** Rızalı mod (6.7): yanındakilerin sesinin de işleneceği dinleme; yalnızca pinch ile açılır. */
@@ -47,9 +55,39 @@ class ActionCard internal constructor(val title: String, val lines: List<String>
     val summary: String get() = (listOf(title) + lines).joinToString(" | ")
 }
 
-/** Eylemin dış etkisini yapan taraf (Android'de Intent). Yalnızca ConsentManager çağırır. */
-fun interface ActionExecutor {
-    fun execute(action: Action)
+/** Eylemin dış etkisini yapan taraf (Android'de Intent; testte sahte). Yalnızca `ActionExecutor.run` çağırır. */
+fun interface Platform {
+    fun perform(action: Action)
+}
+
+/**
+ * Sonuçlu eylemi çalıştıran TEK fonksiyon (SPEC 6.9): `run`. Onay sonucu onaylı değilse, başka bir eyleme aitse ya da
+ * daha önce kullanıldıysa hiçbir dış etki olmaz. `ConsentOutcome` yalnızca `ConsentManager` tarafından üretilebilir.
+ */
+class ActionExecutor(private val platform: Platform) {
+    private val used = mutableSetOf<String>()
+
+    fun run(action: Action, consent: ConsentOutcome): Boolean {
+        if (consent.decision != ConsentDecision.APPROVED) return false
+        if (consent.action !== action) return false
+        if (!used.add(consent.id)) return false
+        platform.perform(action)
+        return true
+    }
+}
+
+/** ISO yerel zaman metni -> kartta kısa gösterim ("07.12 15:00 – 16:00"). Okunamazsa olduğu gibi. */
+object TimeText {
+    private val day = java.time.format.DateTimeFormatter.ofPattern("dd.MM HH:mm")
+    private val hm = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
+
+    fun parse(s: String): java.time.LocalDateTime? = try { java.time.LocalDateTime.parse(s.trim()) } catch (e: Exception) { null }
+
+    fun range(start: String, end: String): String {
+        val a = parse(start); val b = parse(end)
+        if (a == null || b == null) return "$start – $end"
+        return a.format(day) + " – " + if (a.toLocalDate() == b.toLocalDate()) b.format(hm) else b.format(day)
+    }
 }
 
 // =====================================================================
@@ -89,17 +127,19 @@ class InMemoryAuditLog : AuditLog {
 enum class ConsentDecision { APPROVED, REJECTED, TIMEOUT }
 enum class ConsentHow { PINCH, DOUBLE_PINCH, TIMEOUT, DISCONNECT, DRIVING, SUPERSEDED }
 
-data class ConsentOutcome(val id: String, val action: Action, val decision: ConsentDecision, val how: ConsentHow)
+/** Yalnızca ConsentManager üretir (internal constructor): onay sonucu dışarıdan uydurulamaz. */
+class ConsentOutcome internal constructor(val id: String, val action: Action, val decision: ConsentDecision, val how: ConsentHow)
 
 /**
- * Sonuçlu eylemi çalıştıran TEK yol. `executor` yalnızca burada, yalnızca APPROVED kararında
- * ve her id için en fazla bir kez çağrılır.
+ * Onay akışı: kart -> pinch / çift pinch / süre / bağlantı kopması / sürüş -> AuditEntry -> ActionExecutor.run.
+ * Her id en fazla bir kez sonuçlanır.
  */
 class ConsentManager(
-    private val executor: ActionExecutor,
+    platform: Platform,
     private val audit: AuditLog,
     private val cfg: GlassConfig = GlassConfig(),
 ) {
+    private val executor = ActionExecutor(platform)
     private data class Pending(val id: String, val action: Action, val deadlineMs: Long)
 
     private var pending: Pending? = null
@@ -143,8 +183,9 @@ class ConsentManager(
         audit.add(
             AuditEntry(nowMs, AuditKind.CONSENT, p.action.toCard().summary, decision.name, how.name, p.action.kind)
         )
-        if (decision == ConsentDecision.APPROVED) executor.execute(p.action)
-        return ConsentOutcome(p.id, p.action, decision, how)
+        val outcome = ConsentOutcome(p.id, p.action, decision, how)
+        executor.run(p.action, outcome)
+        return outcome
     }
 }
 

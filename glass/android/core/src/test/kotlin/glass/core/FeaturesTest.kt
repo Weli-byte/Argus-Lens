@@ -10,16 +10,16 @@ import kotlin.test.assertTrue
 class ConsentTest {
     private val mail = Action.DraftEmail("hoca@uni.edu", "Plan", "Ekte plan var", "plan.pdf")
 
-    private class Recorder : ActionExecutor {
+    private class Recorder : Platform {
         val executed = mutableListOf<Action>()
-        override fun execute(action: Action) { executed += action }
+        override fun perform(action: Action) { executed += action }
     }
 
     @Test fun pinchApprovesAndRunsOnce() {
         val r = Recorder(); val log = InMemoryAuditLog()
         val cm = ConsentManager(r, log)
         val msg = cm.request(mail, DrivingLevel.L0, 0)!!
-        assertEquals(listOf("Kime: hoca@uni.edu", "Konu: Plan", "Ek: plan.pdf"), msg.lines)
+        assertEquals(listOf("Kime: hoca@uni.edu", "Konu: Plan", "Ek: plan.pdf (elle ekle)"), msg.lines)
         assertEquals(20, msg.timeoutS)
         assertEquals(ConsentDecision.APPROVED, cm.onInput(Gesture.PINCH, 1_000)!!.decision)
         assertNull(cm.onInput(Gesture.PINCH, 1_500)) // aynı id ikinci kez onaylanamaz

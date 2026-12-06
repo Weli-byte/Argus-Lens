@@ -56,6 +56,29 @@ class ServerProvider(
         return parse(resp.body) ?: throw ProviderException(ProviderErrorKind.BAD_RESPONSE, resp.code)
     }
 
+    /**
+     * Eylem planlama sunucuda (POST /glasses/plan): kişisel bellekten alıcı e-postası gibi bilgiler eklenir; hassas
+     * bilgi gerekiyorsa yalnızca yerel model kullanılır. Dönen ham JSON telefonda ActionPlanner.parse ile doğrulanır.
+     */
+    override fun complete(system: String, user: String): String? {
+        val body = buildJsonObject { put("command", user); put("system", system) }
+        val req = HttpRequest(
+            baseUrl.trim().trimEnd('/') + "/glasses/plan",
+            mapOf("X-Glass-Token" to (token?.reveal() ?: ""), "Content-Type" to "application/json"),
+            body.toString(),
+        )
+        val resp = try {
+            http.post(req, timeoutMs ?: 20_000)
+        } catch (e: InterruptedIOException) {
+            throw ProviderException(ProviderErrorKind.TIMEOUT)
+        } catch (e: IOException) {
+            throw ProviderException(ProviderErrorKind.NO_INTERNET)
+        }
+        if (resp.code == 401) throw ProviderException(ProviderErrorKind.BAD_KEY, 401)
+        if (resp.code !in 200..299) throw ProviderException(ProviderErrorKind.SERVER, resp.code)
+        return try { Json.parseToJsonElement(resp.body).jsonObject["text"]?.jsonPrimitive?.content } catch (e: Exception) { null }
+    }
+
     fun parse(body: String): ProviderAnswer? = try {
         val o = Json.parseToJsonElement(body).jsonObject
         val lines = (o["lines"] as JsonArray).map { it.jsonPrimitive.content }

@@ -124,9 +124,11 @@ private fun ControlTab(vm: GlassViewModel) {
                     .forEach { (imp, label) -> OutlinedButton(onClick = { vm.sendNotification(imp) }) { Text(label) } }
             }
         }
-        Section("Onaylı eylem") {
-            Button(onClick = vm::requestMailDraft) { Text("Hocaya planı gönder (onay kartı)") }
-            Text("Gözlükte pinch = onay, çift pinch = ret, 20 sn = ret.", style = MaterialTheme.typography.bodySmall)
+        Section("Komut (onaylı eylem)") {
+            CommandControls(vm)
+        }
+        Section("Notlarım") {
+            NotesList(vm)
         }
         Section("Fısılda-Sor") {
             WhisperAskControls(vm)

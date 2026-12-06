@@ -80,6 +80,15 @@ fun main(args: Array<String>) {
                 val imp = Importance.valueOf(n["importance"]?.jsonPrimitive?.content ?: "NORMAL")
                 engine.notify(title, listOf(n["line"]?.jsonPrimitive?.content ?: "Deneme bildirimi"), imp)
             }
+            cmd["komut"]?.let { k ->
+                val command = k.jsonPrimitive.content
+                // Plan ağ çağrısıdır: motor iş parçacığını bekletmemek için ayrı iş parçacığında, sonuç motora döner.
+                Thread {
+                    val result = glass.core.ActionPlanner.plan(command, planners())
+                    emit("""{"plan":${Json.encodeToString(kotlinx.serialization.json.JsonPrimitive.serializer(), kotlinx.serialization.json.JsonPrimitive(result.toString()))}}""")
+                    loop.submit { engine.handlePlan(result) }
+                }.start()
+            }
             cmd["consent"]?.let { engine.requestAction(Action.DraftEmail("hoca@ornek.edu", "Proje planı", "Plan ektedir.", "plan.pdf")) }
             cmd["detect"]?.let {
                 engine.onLensResponse("""{"objects":[{"name":"Kettle","box":[0.1,0.3,0.2,0.3],"conf":0.91}],"ms":1}""")
@@ -87,6 +96,34 @@ fun main(args: Array<String>) {
         }.get()
     }
     loop.shutdown()
+}
+
+/** Plan sağlayıcıları: GLASS_SERVER + GLASS_TOKEN (kişisel sunucu) varsa önce o, sonra GEMINI_API_KEY ile Gemini. */
+fun planners(): List<glass.core.AiProvider> {
+    val http = JavaHttpPort()
+    val list = mutableListOf<glass.core.AiProvider>()
+    val server = System.getenv("GLASS_SERVER"); val token = System.getenv("GLASS_TOKEN")
+    if (!server.isNullOrBlank() && !token.isNullOrBlank()) list += glass.core.ServerProvider(server, glass.core.ApiKey(token), http, 30_000)
+    System.getenv("GEMINI_API_KEY")?.takeIf { it.isNotBlank() }?.let { k ->
+        glass.core.GlassConfig().geminiModels.forEach { m ->
+            list += glass.core.HttpAiProvider(glass.core.GeminiFormat(), glass.core.ApiKey(k), m, http, label = "gemini:$m")
+        }
+    }
+    return list
+}
+
+class JavaHttpPort : glass.core.HttpPort {
+    // HTTP/1.1 sabit: varsayılan HTTP/2 isteği düz http'de "Upgrade: h2c" ekler, uvicorn bu durumda gövdeyi boş okur (422).
+    private val client = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
+        .connectTimeout(java.time.Duration.ofSeconds(5)).build()
+    override fun post(request: glass.core.HttpRequest, timeoutMs: Long): glass.core.HttpResponse {
+        val b = java.net.http.HttpRequest.newBuilder(URI(request.url)).timeout(java.time.Duration.ofMillis(timeoutMs))
+            .POST(java.net.http.HttpRequest.BodyPublishers.ofString(request.body))
+        request.headers.forEach { (k, v) -> if (!k.equals("Content-Length", true)) b.header(k, v) }
+        val r = try { client.send(b.build(), java.net.http.HttpResponse.BodyHandlers.ofString()) }
+        catch (e: java.net.http.HttpTimeoutException) { throw java.net.SocketTimeoutException() }
+        return glass.core.HttpResponse(r.statusCode(), r.body())
+    }
 }
 
 /** java.net.http WebSocket ile relay aktarımı. Gelen mesajlar motor iş parçacığına aktarılır. */

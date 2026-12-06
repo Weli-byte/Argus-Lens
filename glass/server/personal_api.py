@@ -65,6 +65,11 @@ class AskIn(BaseModel):
     max_chars: int = Field(default=28, ge=10, le=60)
 
 
+class PlanIn(BaseModel):
+    command: str = Field(min_length=1, max_length=1000)
+    system: str = Field(min_length=10, max_length=4000)
+
+
 @router.get("/me/facts")
 def list_facts(x_glass_token: str | None = Header(default=None)) -> dict:
     return {"facts": [f.public() for f in vault(x_glass_token).facts()]}
@@ -151,4 +156,16 @@ async def ask(body: AskIn, x_glass_token: str | None = Header(default=None)) -> 
     out = await run_in_threadpool(
         personal.ask, v, body.question, ctx, providers["gemini"], providers["local"], providers["local_ok"])
     logger.info("ask: yol=%s, %d olgu, %d ms", out["route"], len(out["used_facts"]), out["ms"])  # metin yazılmaz
+    return out
+
+
+@router.post("/plan")
+async def plan(body: PlanIn, x_glass_token: str | None = Header(default=None)) -> dict:
+    v = vault(x_glass_token)
+    try:
+        out = await run_in_threadpool(
+            personal.plan, v, body.command, body.system, providers["gemini"], providers["local"], providers["local_ok"])
+    except personal.ProviderError as e:
+        raise HTTPException(503, f"Plan üretilemedi ({e.kind}).")
+    logger.info("plan: yol=%s, %d olgu, %d ms", out["route"], len(out["used_facts"]), out["ms"])  # komut yazılmaz
     return out
