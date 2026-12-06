@@ -1,0 +1,298 @@
+{
+ "sunucu (16 kHz)": {
+  "wer": 0.043,
+  "exact": 17,
+  "n": 20,
+  "ms_p50": 452,
+  "rows": [
+   {
+    "i": 1,
+    "ref": "Anahtarımı en son nerede gördüm",
+    "hyp": "Anahtarımı en son nerede gördüm?",
+    "wer": 0.0,
+    "ms": 414
+   },
+   {
+    "i": 2,
+    "ref": "Masadaki fincanın içinde ne var",
+    "hyp": "Masadaki fincanın içinde ne var?",
+    "wer": 0.0,
+    "ms": 508
+   },
+   {
+    "i": 3,
+    "ref": "Bugün hava nasıl olacak",
+    "hyp": "Bugün hava nasıl olacak?",
+    "wer": 0.0,
+    "ms": 499
+   },
+   {
+    "i": 4,
+    "ref": "Hocaya proje planını gönder",
+    "hyp": "Hocaya proje planını gönder.",
+    "wer": 0.0,
+    "ms": 545
+   },
+   {
+    "i": 5,
+    "ref": "Yarın saat üçte toplantı ekle",
+    "hyp": "Yarın saat 3'te toplantı ekle.",
+    "wer": 0.2,
+    "ms": 546
+   },
+   {
+    "i": 6,
+    "ref": "Bu ilacın adı ne yazıyor",
+    "hyp": "Bu ilacın adı ne yazıyor?",
+    "wer": 0.0,
+    "ms": 583
+   },
+   {
+    "i": 7,
+    "ref": "Önümdeki tabelada ne yazıyor",
+    "hyp": "Önümdeki tabelada ne yazıyor?",
+    "wer": 0.0,
+    "ms": 540
+   },
+   {
+    "i": 8,
+    "ref": "Karşıdaki otobüs kaç numara",
+    "hyp": "Karşıdaki otobüs kaç numara?",
+    "wer": 0.0,
+    "ms": 482
+   },
+   {
+    "i": 9,
+    "ref": "Süt almayı unutma diye not al",
+    "hyp": "Süt almayı unutma diye not al.",
+    "wer": 0.0,
+    "ms": 401
+   },
+   {
+    "i": 10,
+    "ref": "Çaydanlığı ocakta bıraktım mı",
+    "hyp": "Çaydanlığı ocakta bıraktım mı?",
+    "wer": 0.0,
+    "ms": 418
+   },
+   {
+    "i": 11,
+    "ref": "Şu an hangi sokaktayım",
+    "hyp": "Şu an hangi sokaktayım?",
+    "wer": 0.0,
+    "ms": 384
+   },
+   {
+    "i": 12,
+    "ref": "İstanbul'a kaç kilometre kaldı",
+    "hyp": "İstanbul'a kaç kilometre kaldı.",
+    "wer": 0.0,
+    "ms": 407
+   },
+   {
+    "i": 13,
+    "ref": "Bu ürünün son kullanma tarihi ne",
+    "hyp": "Bu ürünün son kullanma tarihine.",
+    "wer": 0.333,
+    "ms": 446
+   },
+   {
+    "i": 14,
+    "ref": "Gözlüğümün şarjı yüzde kaç",
+    "hyp": "Gözlüğümün şarjı yüzde kaç?",
+    "wer": 0.0,
+    "ms": 527
+   },
+   {
+    "i": 15,
+    "ref": "Toplantıdaki kişinin adı neydi",
+    "hyp": "Toplantıdaki kişinin adı neydi?",
+    "wer": 0.0,
+    "ms": 432
+   },
+   {
+    "i": 16,
+    "ref": "Kırmızı ışık yanıyor mu",
+    "hyp": "Kırmızı ışık yanıyor mu?",
+    "wer": 0.0,
+    "ms": 477
+   },
+   {
+    "i": 17,
+    "ref": "Ödevimi teslim etmem gereken gün hangisi",
+    "hyp": "Ödevimi teslim etmem gereken gün hangisi?",
+    "wer": 0.0,
+    "ms": 443
+   },
+   {
+    "i": 18,
+    "ref": "Buzdolabında yumurta kaldı mı",
+    "hyp": "Buzdolabında yumurta kaldın mı?",
+    "wer": 0.25,
+    "ms": 447
+   },
+   {
+    "i": 19,
+    "ref": "Bu yemeğin içinde fıstık var mı",
+    "hyp": "Bu yemeğin içinde fıstık var mı?",
+    "wer": 0.0,
+    "ms": 458
+   },
+   {
+    "i": 20,
+    "ref": "Annemi ara ve geç kalacağımı söyle",
+    "hyp": "Annemi ara ve geç kalacağımı söyle.",
+    "wer": 0.0,
+    "ms": 389
+   }
+  ]
+ },
+ "sunucu (8 kHz, gözlük benzetimi)": {
+  "wer": 0.021,
+  "exact": 18,
+  "n": 20,
+  "ms_p50": 571,
+  "rows": [
+   {
+    "i": 1,
+    "ref": "Anahtarımı en son nerede gördüm",
+    "hyp": "Anahtarımı en son nerede gördüm?",
+    "wer": 0.0,
+    "ms": 385
+   },
+   {
+    "i": 2,
+    "ref": "Masadaki fincanın içinde ne var",
+    "hyp": "Masadaki fincanın içinde ne var?",
+    "wer": 0.0,
+    "ms": 361
+   },
+   {
+    "i": 3,
+    "ref": "Bugün hava nasıl olacak",
+    "hyp": "Bugün hava nasıl olacak?",
+    "wer": 0.0,
+    "ms": 390
+   },
+   {
+    "i": 4,
+    "ref": "Hocaya proje planını gönder",
+    "hyp": "Hocaya proje planını gönder.",
+    "wer": 0.0,
+    "ms": 410
+   },
+   {
+    "i": 5,
+    "ref": "Yarın saat üçte toplantı ekle",
+    "hyp": "Yarın saat 3'te toplantı ekle.",
+    "wer": 0.2,
+    "ms": 577
+   },
+   {
+    "i": 6,
+    "ref": "Bu ilacın adı ne yazıyor",
+    "hyp": "Bu ilacın adı ne yazıyor?",
+    "wer": 0.0,
+    "ms": 544
+   },
+   {
+    "i": 7,
+    "ref": "Önümdeki tabelada ne yazıyor",
+    "hyp": "Önümdeki tabelada ne yazıyor?",
+    "wer": 0.0,
+    "ms": 576
+   },
+   {
+    "i": 8,
+    "ref": "Karşıdaki otobüs kaç numara",
+    "hyp": "Karşıdaki otobüs kaç numara?",
+    "wer": 0.0,
+    "ms": 519
+   },
+   {
+    "i": 9,
+    "ref": "Süt almayı unutma diye not al",
+    "hyp": "Süt almayı unutma diye not al.",
+    "wer": 0.0,
+    "ms": 566
+   },
+   {
+    "i": 10,
+    "ref": "Çaydanlığı ocakta bıraktım mı",
+    "hyp": "Çaydanlığı ocakta bıraktım mı?",
+    "wer": 0.0,
+    "ms": 604
+   },
+   {
+    "i": 11,
+    "ref": "Şu an hangi sokaktayım",
+    "hyp": "Şu an hangi sokaktayım?",
+    "wer": 0.0,
+    "ms": 466
+   },
+   {
+    "i": 12,
+    "ref": "İstanbul'a kaç kilometre kaldı",
+    "hyp": "İstanbul'a kaç kilometre kaldı?",
+    "wer": 0.0,
+    "ms": 489
+   },
+   {
+    "i": 13,
+    "ref": "Bu ürünün son kullanma tarihi ne",
+    "hyp": "Bu ürünün son kullanma tarihi ne?",
+    "wer": 0.0,
+    "ms": 892
+   },
+   {
+    "i": 14,
+    "ref": "Gözlüğümün şarjı yüzde kaç",
+    "hyp": "Gözlüğümün şarjı yüzde kaç?",
+    "wer": 0.0,
+    "ms": 696
+   },
+   {
+    "i": 15,
+    "ref": "Toplantıdaki kişinin adı neydi",
+    "hyp": "Toplantıdaki kişinin adı neydi?",
+    "wer": 0.0,
+    "ms": 585
+   },
+   {
+    "i": 16,
+    "ref": "Kırmızı ışık yanıyor mu",
+    "hyp": "Kırmızı ışık yanıyor mu?",
+    "wer": 0.0,
+    "ms": 619
+   },
+   {
+    "i": 17,
+    "ref": "Ödevimi teslim etmem gereken gün hangisi",
+    "hyp": "Ödevimi teslim etmem gereken gün hangisi?",
+    "wer": 0.0,
+    "ms": 731
+   },
+   {
+    "i": 18,
+    "ref": "Buzdolabında yumurta kaldı mı",
+    "hyp": "Buzdolabında yumurta kaldı mı?",
+    "wer": 0.0,
+    "ms": 694
+   },
+   {
+    "i": 19,
+    "ref": "Bu yemeğin içinde fıstık var mı",
+    "hyp": "Bu yemeğin içinde fıstık var mı?",
+    "wer": 0.0,
+    "ms": 579
+   },
+   {
+    "i": 20,
+    "ref": "Annemi ara ve geç kalacağımı söyle",
+    "hyp": "Annemi ara ve geç kalacağını söyle.",
+    "wer": 0.167,
+    "ms": 565
+   }
+  ]
+ }
+}

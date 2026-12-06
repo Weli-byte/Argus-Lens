@@ -181,17 +181,19 @@ class HttpAiProvider(
     private val key: ApiKey?,
     val model: String,
     private val http: HttpPort,
-    private val timeoutMs: Long = 8_000,
+    private val callTimeoutMs: Long = 8_000,
     private val maxTokens: Int = 512,
+    /** Aynı biçimden birden çok model (ör. Gemini modelleri) için ayırt edici ad. */
+    private val label: String? = null,
 ) : AiProvider {
-    override val id: String get() = format.id
+    override val id: String get() = label ?: format.id
     override val available: Boolean get() = key != null && !key.isBlank
 
     private fun call(system: String, user: String): String {
         val k = key ?: throw ProviderException(ProviderErrorKind.NO_KEY)
         if (k.isBlank) throw ProviderException(ProviderErrorKind.NO_KEY)
         val resp = try {
-            http.post(format.build(model, k, system, user, maxTokens), timeoutMs)
+            http.post(format.build(model, k, system, user, maxTokens), callTimeoutMs)
         } catch (e: SocketTimeoutException) {
             throw ProviderException(ProviderErrorKind.TIMEOUT)
         } catch (e: InterruptedIOException) {

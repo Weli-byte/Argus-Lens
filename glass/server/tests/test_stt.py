@@ -31,7 +31,7 @@ def wav_bytes(seconds=1.0, rate=8000) -> bytes:
 
 @pytest.fixture()
 def client(monkeypatch):
-    monkeypatch.setattr(glasses_api, "transcribe_fn", lambda data: (SECRET_TEXT, 42, 1.0))
+    monkeypatch.setattr(glasses_api, "transcribe_fn", lambda data, vocab=None: (SECRET_TEXT, 42, 1.0))
     with TestClient(glasses_api.create_app(preload=False)) as c:
         yield c
 
@@ -62,7 +62,7 @@ def test_transcribe_errors(client, monkeypatch):
     too_big = b"0" * (glasses_api.MAX_AUDIO_BYTES + 1)
     assert client.post("/glasses/transcribe", content=too_big, headers={"content-type": "audio/wav"}).status_code == 413
 
-    def unavailable(data):
+    def unavailable(data, vocab=None):
         raise stt.SttUnavailable("yok")
 
     monkeypatch.setattr(glasses_api, "transcribe_fn", unavailable)
@@ -79,7 +79,7 @@ def test_decode_audio_in_memory_resamples_to_16k():
 
 @pytest.mark.skipif(not HAS_FFMPEG, reason="ffmpeg yok")
 def test_bad_audio_returns_400(monkeypatch):
-    monkeypatch.setattr(glasses_api, "transcribe_fn", lambda data: (stt.decode_audio(data), 0, 0))
+    monkeypatch.setattr(glasses_api, "transcribe_fn", lambda data, vocab=None: (stt.decode_audio(data), 0, 0))
     with TestClient(glasses_api.create_app(preload=False)) as c:
         r = c.post("/glasses/transcribe", content=b"bozuk", headers={"content-type": "audio/wav"})
     assert r.status_code == 400

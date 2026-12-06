@@ -70,16 +70,23 @@ class WhisperStt:
             except Exception as exc:  # model yok / indirilemedi
                 raise SttUnavailable(exc.__class__.__name__) from exc
 
-    def transcribe(self, data: bytes) -> tuple[str, int, float]:
-        """Dönüş: (metin, süre ms, ses uzunluğu sn)."""
+    def transcribe(self, data: bytes, vocab: list[str] | None = None) -> tuple[str, int, float]:
+        """Dönüş: (metin, süre ms, ses uzunluğu sn). `vocab`: kişisel sözcükler Whisper'a ipucu olarak verilir."""
         t0 = time.monotonic()
         audio = decode_audio(data)
         self.load()
+        kwargs = {"language": "turkish", "task": "transcribe"}
+        # Ölçüm (S2+, sentetik set): Whisper'a sözlük ipucu vermek bazı cümlelerde ipucunun kendisini
+        # yazdırdı ("Hoca, Ayşe, Argus.") ve WER'i 0.053 -> 0.085 kötüleştirdi. Bu yüzden varsayılan kapalı;
+        # kişisel kelime listesi metin sonrası düzeltmeyle (personal.correct_with_vocab) uygulanır.
+        if vocab and os.environ.get("GLASS_STT_PROMPT") == "1":
+            from glass.server.personal import whisper_prompt
+
+            prompt = whisper_prompt(vocab)
+            if prompt:
+                kwargs["prompt_ids"] = self._pipe.tokenizer.get_prompt_ids(prompt, return_tensors="pt").to(self._pipe.device)
         with self._lock:
-            out = self._pipe(
-                {"raw": audio, "sampling_rate": SAMPLE_RATE},
-                generate_kwargs={"language": "turkish", "task": "transcribe"},
-            )
+            out = self._pipe({"raw": audio, "sampling_rate": SAMPLE_RATE}, generate_kwargs=kwargs)
         seconds = len(audio) / SAMPLE_RATE
         del audio
         return out["text"].strip(), int((time.monotonic() - t0) * 1000), round(seconds, 2)
@@ -95,5 +102,5 @@ def get_stt() -> WhisperStt:
     return _stt
 
 
-def transcribe(data: bytes) -> tuple[str, int, float]:
-    return get_stt().transcribe(data)
+def transcribe(data: bytes, vocab: list[str] | None = None) -> tuple[str, int, float]:
+    return get_stt().transcribe(data, vocab)

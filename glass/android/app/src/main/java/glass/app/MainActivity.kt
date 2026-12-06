@@ -190,6 +190,9 @@ private fun SettingsTab(vm: GlassViewModel) {
                 OutlinedButton(onClick = vm::disconnect) { Text("Bağlantıyı kes") }
             }
         }
+        Section("Kişiselleştirme") {
+            AboutMe(vm)
+        }
         Section("Yapay zekâ") {
             AiSettings(vm)
         }

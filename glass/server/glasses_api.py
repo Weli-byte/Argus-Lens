@@ -117,6 +117,11 @@ def health() -> dict:
 
 @router.post("/transcribe")
 async def transcribe(request: Request) -> dict:
+    vocab: list[str] = []
+    token = request.headers.get("x-glass-token")
+    if token:
+        from glass.server.personal_api import vault
+        vocab = [x.word for x in vault(token).vocab()]
     """Ses (multipart alan "audio" ya da gövdede audio/*) -> Türkçe metin. Ses diske ve günlüğe yazılmaz."""
     ctype = request.headers.get("content-type", "")
     body = await _read_limited(request, MAX_AUDIO_BYTES, "Ses kaydı")
@@ -130,7 +135,7 @@ async def transcribe(request: Request) -> dict:
     if not data:
         raise HTTPException(400, "İstekte ses bulunamadı.")
     try:
-        text, ms, seconds = await run_in_threadpool(transcribe_fn, data)
+        text, ms, seconds = await run_in_threadpool(transcribe_fn, data, vocab)
     except stt.AudioDecodeError:
         raise HTTPException(400, "Ses kaydı okunamadı.")
     except stt.SttUnavailable:
@@ -138,7 +143,11 @@ async def transcribe(request: Request) -> dict:
     finally:
         data = None
     logger.info("transcribe: %.1f sn ses, %d ms", seconds, ms)  # metin günlüğe yazılmaz
-    return {"text": text, "ms": ms, "seconds": seconds, "model": stt.DEFAULT_MODEL}
+    raw = text
+    if vocab:
+        from glass.server.personal import correct_with_vocab
+        text = correct_with_vocab(text, vocab)
+    return {"text": text, "ms": ms, "seconds": seconds, "model": stt.DEFAULT_MODEL, "corrected": text != raw}
 
 
 @router.post("/describe")
@@ -191,6 +200,8 @@ def create_app(preload: bool = True) -> FastAPI:
 
     a = FastAPI(title="Argus Glass görü", lifespan=lifespan)
     a.include_router(router)
+    from glass.server.personal_api import router as personal_router
+    a.include_router(personal_router)
     return a
 
 

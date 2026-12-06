@@ -26,13 +26,13 @@ class LensClient {
     private val main = Handler(Looper.getMainLooper())
 
     /** Sunucuda Whisper: WAV baytları -> JSON {"text": ...}; hata ise null. Ses istekten sonra tutulmaz. */
-    fun transcribe(baseUrl: String, wav: ByteArray, onResult: (String?) -> Unit) {
+    fun transcribe(baseUrl: String, wav: ByteArray, token: String? = null, onResult: (String?) -> Unit) {
         val url = baseUrl.trim().trimEnd('/') + "/glasses/transcribe"
         val body = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("audio", "soru.wav", wav.toRequestBody("audio/wav".toMediaType()))
             .build()
         val request = try {
-            Request.Builder().url(url).post(body).build()
+            Request.Builder().url(url).post(body).apply { token?.let { header("X-Glass-Token", it) } }.build()
         } catch (e: IllegalArgumentException) {
             main.post { onResult(null) }
             return

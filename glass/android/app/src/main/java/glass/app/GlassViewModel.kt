@@ -29,6 +29,9 @@ import glass.core.OpenAiFormat
 import glass.core.ProviderBench
 import glass.core.ProviderFormat
 import glass.core.Wer
+import glass.core.ApiKey
+import glass.core.ServerProvider
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -231,6 +234,20 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var profileNote by mutableStateOf(prefs.getString("profileNote", "") ?: "")
         private set
+    /** Kişiselleştirilmiş sunucu yolu açık mı (Argus sunucusu adresi girilmişse varsayılan açık). */
+    var personalServer by mutableStateOf(prefs.getBoolean("personalServer", true))
+        private set
+    /** Son cevabın yolu (geri bildirime eklenir) ve geri bildirim verildi mi. */
+    var lastRoute by mutableStateOf<String?>(null)
+        private set
+    var feedbackSent by mutableStateOf(false)
+        private set
+    // Hakkımda ekranı (sunucudan)
+    val facts = mutableStateListOf<MemFact>()
+    val vocabItems = mutableStateListOf<MemVocab>()
+    val profileRules = mutableStateListOf<String>()
+    var memoryStatus by mutableStateOf("")
+        private set
     var askBusy by mutableStateOf(false)
         private set
     var voiceStatus by mutableStateOf("")
@@ -263,11 +280,31 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
         else -> ClaudeFormat()
     }
 
+    /** Telefon başına rastgele kimlik jetonu (Keystore ile şifreli). Sunucu yalnızca özetini görür. */
+    private fun serverToken(): ApiKey {
+        secrets.get("server_token")?.let { return it }
+        val bytes = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+        val t = android.util.Base64.encodeToString(bytes, android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING)
+        secrets.put("server_token", t)
+        return ApiKey(t)
+    }
+
     private fun buildProviders(): List<AiProvider> {
+        val direct = mutableListOf<AiProvider>()
         val order = if (providerChoice == "otomatik") PROVIDERS else listOf(providerChoice) + PROVIDERS.filter { it != providerChoice }
-        return order.map { id ->
-            HttpAiProvider(formatFor(id), secrets.get(keyName(id)), modelFor(id), http, engine.cfg.providerTimeoutMs, engine.cfg.providerMaxTokens)
+        for (id in order) {
+            val key = secrets.get(keyName(id))
+            if (id == "gemini") {
+                val models = (listOf(geminiModel) + engine.cfg.geminiModels).distinct()
+                models.forEach { m ->
+                    direct += HttpAiProvider(formatFor(id), key, m, http, engine.cfg.providerTimeoutMs, engine.cfg.providerMaxTokens, label = "gemini:$m")
+                }
+            } else {
+                direct += HttpAiProvider(formatFor(id), key, modelFor(id), http, engine.cfg.providerTimeoutMs, engine.cfg.providerMaxTokens)
+            }
         }
+        val server = if (personalServer) listOf(ServerProvider(lensUrl, serverToken(), http)) else emptyList()
+        return server + direct
     }
 
     private fun rebuildProviders() {
@@ -314,6 +351,8 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
             main.post {
                 engine.showAnswer(shaped)
                 lastAnswer = shaped.lines.joinToString("\n")
+                lastRoute = shaped.answer.route ?: shaped.answer.providerId
+                feedbackSent = false
                 askBusy = false
                 sync()
             }
@@ -340,7 +379,7 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
         if (sttMethod == "telefon") { phoneStt.stop(); return }
         val wav = recorder.stop() ?: run { voiceStatus = "Ses kaydedilemedi."; return }
         voiceStatus = "Metne çevriliyor…"
-        lensClient.transcribe(lensUrl, wav) { body ->
+        lensClient.transcribe(lensUrl, wav, if (personalServer) serverToken().reveal() else null) { body ->
             val text = body?.let { runCatching { Json.parseToJsonElement(it).jsonObject["text"]?.jsonPrimitive?.content }.getOrNull() }
             if (text.isNullOrBlank()) voiceStatus = "Konuşma metne çevrilemedi." else { voiceStatus = "“$text”"; onText(text) }
         }
@@ -393,7 +432,7 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
         }
         val wav = recorder.stop() ?: run { voiceStatus = "Ses kaydedilemedi."; return }
         voiceStatus = "Metne çevriliyor…"
-        lensClient.transcribe(lensUrl, wav) { body ->
+        lensClient.transcribe(lensUrl, wav, if (personalServer) serverToken().reveal() else null) { body ->
             val text = body?.let { runCatching { Json.parseToJsonElement(it).jsonObject["text"]?.jsonPrimitive?.content }.getOrNull() }
             if (text.isNullOrBlank()) voiceStatus = "Konuşma metne çevrilemedi." else { voiceStatus = "“$text”"; store(text) }
         }
@@ -420,6 +459,74 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }.toString()
+
+    // =====================================================================
+    // Kişisel bellek (A), tercih profili (B), kelime listesi (C) — sunucuda, şifreli
+    // =====================================================================
+
+    private val memory = MemoryClient()
+    private val json = Json { ignoreUnknownKeys = true }
+
+    fun togglePersonalServer(on: Boolean) {
+        personalServer = on
+        prefs.edit().putBoolean("personalServer", on).apply()
+        rebuildProviders()
+    }
+
+    private fun mem(method: String, path: String, body: String? = null, done: (String?) -> Unit) {
+        if (lensUrl.isBlank()) { memoryStatus = "Ayarlar'da Argus sunucu adresini yazın."; return }
+        memory.call(lensUrl, serverToken().reveal(), method, path, body) { code, text ->
+            if (code in 200..299) { memoryStatus = ""; done(text) }
+            else memoryStatus = if (code == 0) "Sunucuya ulaşılamadı." else "Sunucu hatası ($code)."
+        }
+    }
+
+    fun refreshMemory() {
+        mem("GET", "/glasses/me/facts") { t ->
+            facts.clear()
+            t?.let { json.parseToJsonElement(it).jsonObject["facts"]!!.jsonArray.forEach { f -> facts += MemFact.from(f.jsonObject) } }
+        }
+        mem("GET", "/glasses/me/vocab") { t ->
+            vocabItems.clear()
+            t?.let { json.parseToJsonElement(it).jsonObject["vocab"]!!.jsonArray.forEach { v -> vocabItems += MemVocab.from(v.jsonObject) } }
+        }
+        mem("GET", "/glasses/me/profile") { t ->
+            profileRules.clear()
+            t?.let { json.parseToJsonElement(it).jsonObject["rules"]!!.jsonArray.forEach { r -> profileRules += r.jsonPrimitive.content } }
+        }
+    }
+
+    fun addFact(text: String) {
+        if (text.isBlank()) return
+        mem("POST", "/glasses/me/facts", buildJsonObject { put("text", text.trim()) }.toString()) { refreshMemory() }
+    }
+
+    fun setFactSensitive(id: String, sensitive: Boolean) =
+        mem("PATCH", "/glasses/me/facts/$id", buildJsonObject { put("sensitive", sensitive) }.toString()) { refreshMemory() }
+
+    fun deleteFact(id: String) = mem("DELETE", "/glasses/me/facts/$id") { refreshMemory() }
+
+    fun addVocab(word: String, isName: Boolean) {
+        if (word.isBlank()) return
+        mem("POST", "/glasses/me/vocab", buildJsonObject { put("word", word.trim()); put("is_name", isName) }.toString()) { refreshMemory() }
+    }
+
+    fun deleteVocab(id: String) = mem("DELETE", "/glasses/me/vocab/$id") { refreshMemory() }
+
+    fun deleteAllMemory() = mem("DELETE", "/glasses/me") { refreshMemory(); notice("Sunucudaki tüm kişisel bilgileriniz silindi.") }
+
+    fun exportMemory(onJson: (String) -> Unit) = mem("GET", "/glasses/me/export") { t -> t?.let(onJson) }
+
+    /** B: cevaba geri bildirim. Soru/cevap metni gönderilmez; yalnızca puan, etiketler ve yol. */
+    fun sendFeedback(rating: Int, tags: List<String>) {
+        if (feedbackSent) return
+        feedbackSent = true
+        mem("POST", "/glasses/me/feedback", buildJsonObject {
+            put("rating", rating)
+            putJsonArray("tags") { tags.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } }
+            lastRoute?.let { put("route", it) }
+        }.toString()) { }
+    }
 
     companion object {
         val PROVIDERS = listOf("gemini", "openai", "claude")

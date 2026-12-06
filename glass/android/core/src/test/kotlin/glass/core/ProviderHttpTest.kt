@@ -139,6 +139,29 @@ class HttpProviderErrorTest {
     }
 }
 
+class QuotaRotationTest {
+    @Test fun rateLimitedModelIsSkippedUntilCooldownEnds() {
+        var now = 0L
+        val lite = ScriptedHttp { HttpResponse(429, "quota") }
+        val flash = ScriptedHttp { geminiReply("Ankara") }
+        val router = ProviderRouter(
+            listOf(
+                HttpAiProvider(GeminiFormat(), KEY, "gemini-3.1-flash-lite", lite, label = "gemini:3.1-flash-lite"),
+                HttpAiProvider(GeminiFormat(), KEY, "gemini-3.6-flash", flash, label = "gemini:3.6-flash"),
+            ),
+            GlassConfig(rateLimitCooldownMs = 600_000), clock = { now },
+        )
+        assertEquals("gemini:3.6-flash", router.ask("s", AskContext()).providerId)
+        assertEquals(1, lite.calls.size)
+        now = 599_999
+        router.ask("s", AskContext())
+        assertEquals(1, lite.calls.size) // hâlâ bekleniyor, çağrılmadı
+        now = 600_000
+        router.ask("s", AskContext())
+        assertEquals(2, lite.calls.size) // süre doldu, yeniden denendi
+    }
+}
+
 class CardFittingTest {
     private class Fake(private val answer: String, private val summary: String?) : AiProvider {
         var summarizeCalls = 0
@@ -278,5 +301,55 @@ class GeminiLiveTest {
         assertTrue(a.failed)
         assertEquals(listOf(ProviderErrorKind.BAD_KEY), router.lastErrorKinds)
         assertFalse(a.text.contains(bad))
+    }
+}
+
+class ServerProviderTest {
+    private val token = ApiKey("JETON-" + "x".repeat(40))
+
+    @Test fun requestCarriesTokenOnlyInHeader() {
+        val p = ServerProvider("http://10.0.0.5:8095/", token, ScriptedHttp { HttpResponse(200, "") })
+        val r = p.request("Hocamın adı neydi?", AskContext(recentObjects = listOf("Fincan"), driving = DrivingLevel.L1, maxLines = 1))
+        assertEquals("http://10.0.0.5:8095/glasses/ask", r.url)
+        assertEquals(token.reveal(), r.headers["X-Glass-Token"])
+        assertFalse(r.body.contains("JETON") || r.toString().contains("JETON"))
+        val b = Json.parseToJsonElement(r.body).jsonObject
+        assertEquals("L1", b["driving"]!!.jsonPrimitive.content)
+        assertEquals("1", b["max_lines"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun parsesRouteAndPrivacyNote() {
+        val http = ScriptedHttp {
+            HttpResponse(200, """{"lines":["Fıstık alerjiniz var.","Yemeyin."],"route":"yerel","used_facts":["a"],"privacy_note":"Yerel cevaplandı.","ms":900}""")
+        }
+        val router = ProviderRouter(listOf(ServerProvider("http://s", token, http)))
+        val s = router.askForCard("fıstık yiyebilir miyim", AskContext())
+        assertEquals(listOf("Fıstık alerjiniz var.", "Yemeyin."), s.lines)
+        assertEquals("yerel", s.answer.route)
+        assertEquals("Yerel cevaplandı.", s.answer.note)
+    }
+
+    @Test fun blockedRouteIsFailedAndNotesShownOnPhone() {
+        val http = ScriptedHttp { HttpResponse(200, """{"lines":["Bu soru hassas bilgi içeriyor."],"route":"engellendi","used_facts":[],"privacy_note":"Dışarı gönderilmedi.","ms":5}""") }
+        val tr = FakeTransport()
+        val notices = mutableListOf<String>()
+        val e = GlassEngine(tr, {}, clock = { 12 * 3_600_000L }, zone = ZoneOffset.UTC, router = ProviderRouter(listOf(ServerProvider("http://s", token, http))))
+        e.onPhoneNotice = { notices += it }
+        e.ask("alerjim var mı")
+        assertEquals("Cevap alınamadı", tr.sent.filterIsInstance<CardMsg>().single().title)
+        assertEquals(listOf("Dışarı gönderilmedi."), notices)
+    }
+
+    @Test fun serverDownFallsBackToDirectGemini() {
+        val server = ServerProvider("http://s", token, ScriptedHttp { throw IOException() })
+        val gemini = HttpAiProvider(GeminiFormat(), KEY, "gemini-3.1-flash-lite", ScriptedHttp { geminiReply("Ankara") })
+        val router = ProviderRouter(listOf(server, gemini))
+        assertEquals("gemini", router.ask("başkent", AskContext()).providerId)
+        assertFalse(router.lastErrors.joinToString().contains("JETON"))
+    }
+
+    @Test fun noTokenOrUrlMeansUnavailable() {
+        assertFalse(ServerProvider("", token, ScriptedHttp { error("x") }).available)
+        assertFalse(ServerProvider("http://s", null, ScriptedHttp { error("x") }).available)
     }
 }

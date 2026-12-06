@@ -31,6 +31,10 @@ data class ProviderAnswer(
     val confidence: Double? = null,
     val isDemo: Boolean = false,
     val failed: Boolean = false,
+    /** Sunucu yolu: "gemini" | "yerel" | "yerel (yedek)" | "bellek" | "engellendi" (kişisel sunucu). */
+    val route: String? = null,
+    /** Kullanıcıya gösterilecek gizlilik notu (telefon ekranı). */
+    val note: String? = null,
 )
 
 interface AiProvider {
@@ -40,6 +44,8 @@ interface AiProvider {
     fun ask(question: String, context: AskContext): ProviderAnswer
     /** Uzun metni satır sınırına özetler; desteklemiyorsa null. */
     fun summarize(text: String, maxLines: Int, maxChars: Int): String? = null
+    /** Bu sağlayıcıya özel zaman aşımı (ör. sunucu yolu yerel modele düşebilir); null ise genel ayar. */
+    val timeoutMs: Long? get() = null
 }
 
 /** Anahtar yokken devreye giren yerel cevap. */
@@ -66,16 +72,20 @@ class ProviderRouter(
     providers: List<AiProvider>,
     private val cfg: GlassConfig = GlassConfig(),
     private val fallback: AiProvider = DemoProvider(),
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
+    /** Kotası dolan (429) sağlayıcı bu zamana kadar atlanır (ücretsiz katman için model rotasyonu). */
+    private val coolUntil = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    fun coolingDown(id: String): Boolean = (coolUntil[id] ?: 0L) > clock()
     @Volatile var providers: List<AiProvider> = providers
     val lastErrors = mutableListOf<String>()
     val lastErrorKinds = mutableListOf<ProviderErrorKind>()
     private val pool = Executors.newCachedThreadPool { r -> Thread(r, "glass-provider").apply { isDaemon = true } }
 
-    private fun <T> withTimeout(id: String, block: () -> T): T? {
+    private fun <T> withTimeout(id: String, timeoutMs: Long? = null, block: () -> T): T? {
         val f = pool.submit<T> { block() }
         return try {
-            f.get(cfg.providerTimeoutMs, TimeUnit.MILLISECONDS)
+            f.get(timeoutMs ?: cfg.providerTimeoutMs, TimeUnit.MILLISECONDS)
         } catch (e: TimeoutException) {
             f.cancel(true)
             lastErrors += "$id: zaman aşımı"; lastErrorKinds += ProviderErrorKind.TIMEOUT
@@ -83,6 +93,7 @@ class ProviderRouter(
         } catch (e: Exception) {
             val cause = e.cause ?: e
             val kind = (cause as? ProviderException)?.kind
+            if (kind == ProviderErrorKind.RATE_LIMIT) coolUntil[id] = clock() + cfg.rateLimitCooldownMs
             lastErrors += "$id: ${kind?.name ?: cause::class.simpleName}"
             lastErrorKinds += kind ?: ProviderErrorKind.SERVER
             null
@@ -95,7 +106,8 @@ class ProviderRouter(
         lastErrors.clear(); lastErrorKinds.clear()
         val usable = providers.filter { it.available }
         for (p in usable) {
-            withTimeout(p.id) { p.ask(question, context) }?.let { return p to it }
+            if (coolingDown(p.id)) { lastErrors += "${p.id}: kota bekleniyor"; continue }
+            withTimeout(p.id, p.timeoutMs) { p.ask(question, context) }?.let { return p to it }
         }
         if (usable.isEmpty()) return null to fallback.ask(question, context)
         val reason = lastErrorKinds.firstOrNull()?.userText ?: ""

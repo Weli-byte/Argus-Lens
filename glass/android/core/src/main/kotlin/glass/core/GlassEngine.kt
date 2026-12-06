@@ -169,7 +169,8 @@ class GlassEngine(
     /** Cevabı karta (en fazla 3 satır) ve kısa sese çevirir. */
     fun showAnswer(shaped: ShapedAnswer) {
         val ans = shaped.answer
-        shaped.errors.firstOrNull()?.let { onPhoneNotice(it.userText) }
+        shaped.errors.firstOrNull()?.let { if (!ans.failed || ans.note == null) onPhoneNotice(it.userText) }
+        ans.note?.takeIf { it.isNotBlank() }?.let { onPhoneNotice(it) }
         val title = when {
             ans.failed -> "Cevap alınamadı"
             ans.isDemo -> "Cevap (demo)"

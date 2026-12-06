@@ -44,16 +44,32 @@ def to_8k(data: bytes) -> bytes:
     return p.stdout
 
 
+TOKEN = ""
+
+
 def transcribe(server: str, data: bytes) -> tuple[str, float]:
     boundary = uuid.uuid4().hex
     body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"audio\"; filename=\"soru.wav\"\r\n"
             f"Content-Type: audio/wav\r\n\r\n").encode() + data + f"\r\n--{boundary}--\r\n".encode()
     req = urllib.request.Request(f"{server.rstrip('/')}/glasses/transcribe", data=body, method="POST",
-                                 headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+                                 headers={"Content-Type": f"multipart/form-data; boundary={boundary}",
+                                          **({"X-Glass-Token": TOKEN} if TOKEN else {})})
     t0 = time.perf_counter()
     with urllib.request.urlopen(req, timeout=60) as r:
         out = json.loads(r.read())
     return out["text"], (time.perf_counter() - t0) * 1000
+
+
+def setup_vocab(server: str, words: list[str]) -> str:
+    """Geçici bir kullanıcı jetonu oluşturup kişisel kelime listesini sunucuya yükler."""
+    import base64, os
+    token = base64.urlsafe_b64encode(os.urandom(32)).decode().rstrip("=")
+    for w in words:
+        req = urllib.request.Request(f"{server.rstrip('/')}/glasses/me/vocab", method="POST",
+                                     data=json.dumps({"word": w, "is_name": w[:1].isupper()}).encode(),
+                                     headers={"Content-Type": "application/json", "X-Glass-Token": token})
+        urllib.request.urlopen(req, timeout=10).read()
+    return token
 
 
 def evaluate(refs: list[str], hyps: list[str], ms: list[float] | None = None) -> dict:
@@ -74,7 +90,11 @@ def main() -> None:
     ap.add_argument("--audio-dir", default=str(ROOT / "tools" / "data" / "wer" / "synth"))
     ap.add_argument("--hyp-json", default="")
     ap.add_argument("--label", default="sonuc")
+    ap.add_argument("--vocab", default="", help="virgülle ayrılmış kişisel sözcükler (C: kişisel kelime listesi)")
     a = ap.parse_args()
+    global TOKEN
+    if a.vocab and a.server:
+        TOKEN = setup_vocab(a.server, [w.strip() for w in a.vocab.split(",") if w.strip()])
     refs = sentences()
     results: dict[str, dict] = {}
 

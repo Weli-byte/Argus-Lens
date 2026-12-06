@@ -9,8 +9,15 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -54,8 +61,88 @@ fun WhisperAskControls(vm: GlassViewModel) {
     if (vm.voiceStatus.isNotEmpty()) Text(vm.voiceStatus, style = MaterialTheme.typography.bodySmall)
     OutlinedTextField(question, { question = it }, label = { Text("ya da yazın") }, modifier = Modifier.fillMaxWidth())
     OutlinedButton(enabled = !vm.askBusy, onClick = { vm.ask(question) }) { Text(if (vm.askBusy) "Soruluyor…" else "Sor") }
-    if (vm.lastAnswer.isNotEmpty()) Text(vm.lastAnswer)
-    Text("Ses kaydedilmez; yalnızca soru metni sağlayıcıya gider.", style = MaterialTheme.typography.bodySmall)
+    if (vm.lastAnswer.isNotEmpty()) {
+        Text(vm.lastAnswer)
+        vm.lastRoute?.let { Text("Kaynak: $it", style = MaterialTheme.typography.bodySmall) }
+        FeedbackRow(vm)
+    }
+    Text("Ses kaydedilmez; yalnızca soru metni işlenir.", style = MaterialTheme.typography.bodySmall)
+}
+
+/** B: tercih profili için geri bildirim (soru/cevap metni gönderilmez). */
+@Composable
+private fun FeedbackRow(vm: GlassViewModel) {
+    if (vm.feedbackSent) { Text("Teşekkürler, tercihlerinize ekledim.", style = MaterialTheme.typography.bodySmall); return }
+    var tags by remember { mutableStateOf(setOf<String>()) }
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf("kisa" to "Daha kısa", "uzun" to "Daha açık", "samimi" to "Samimi", "resmi" to "Resmî", "yanlis" to "Yanlış").forEach { (id, label) ->
+            FilterChip(selected = id in tags, onClick = { tags = if (id in tags) tags - id else tags + id }, label = { Text(label) })
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { vm.sendFeedback(1, tags.toList()) }) { Text("👍") }
+        OutlinedButton(onClick = { vm.sendFeedback(-1, tags.toList()) }) { Text("👎") }
+    }
+}
+
+/** A + C: sunucudaki kişisel bilgiler ve kelime listesi. */
+@Composable
+fun AboutMe(vm: GlassViewModel) {
+    val context = LocalContext.current
+    LaunchedEffect(vm.lensUrl) { if (vm.lensUrl.isNotBlank()) vm.refreshMemory() }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Switch(vm.personalServer, { vm.togglePersonalServer(it) })
+        Text("  Kişiselleştirilmiş cevaplar (Argus sunucusu)")
+    }
+    Text(
+        "Bilgileriniz sunucuda şifreli durur; anahtarı yalnızca bu telefonda. Sağlık, adres, telefon gibi hassas " +
+            "bilgiler dış yapay zekâya gönderilmez, yalnızca kendi sunucumuzdaki modelle kullanılır. Adlar dışarıya takma adla gider.",
+        style = MaterialTheme.typography.bodySmall,
+    )
+    if (vm.memoryStatus.isNotEmpty()) Text(vm.memoryStatus, color = MaterialTheme.colorScheme.error)
+
+    Text("Hakkımda", style = MaterialTheme.typography.titleSmall)
+    var fact by remember { mutableStateOf("") }
+    OutlinedTextField(fact, { fact = it }, label = { Text("ör. Hocamın adı Ayşe Yılmaz") }, modifier = Modifier.fillMaxWidth())
+    OutlinedButton(onClick = { vm.addFact(fact); fact = "" }) { Text("Ekle") }
+    Text("İpucu: sesle \"Bunu hatırla: ...\" diyerek de ekleyebilirsiniz.", style = MaterialTheme.typography.bodySmall)
+    vm.facts.forEach { f ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("${f.text}  (${f.category})", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+            Checkbox(f.sensitive, { vm.setFactSensitive(f.id, it) })
+            Text("hassas", style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = { vm.deleteFact(f.id) }) { Text("Sil") }
+        }
+    }
+
+    Text("Kelime listesi (ses tanıma)", style = MaterialTheme.typography.titleSmall)
+    var word by remember { mutableStateOf("") }
+    var isName by remember { mutableStateOf(true) }
+    OutlinedTextField(word, { word = it }, label = { Text("ör. Hoca, Ayşe, ders adı") }, modifier = Modifier.fillMaxWidth())
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(isName, { isName = it }); Text("Kişi adı")
+        OutlinedButton(onClick = { vm.addVocab(word, isName); word = "" }) { Text("Ekle") }
+    }
+    vm.vocabItems.forEach { v ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(v.word + if (v.isName) " (ad)" else "", modifier = Modifier.weight(1f))
+            TextButton(onClick = { vm.deleteVocab(v.id) }) { Text("Sil") }
+        }
+    }
+
+    if (vm.profileRules.isNotEmpty()) {
+        Text("Öğrenilen tercihler", style = MaterialTheme.typography.titleSmall)
+        vm.profileRules.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = {
+            vm.exportMemory { j ->
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("argus-bilgilerim", j))
+            }
+        }) { Text("Dışa aktar (panoya)") }
+        OutlinedButton(onClick = vm::deleteAllMemory) { Text("Hepsini sil") }
+    }
 }
 
 @Composable

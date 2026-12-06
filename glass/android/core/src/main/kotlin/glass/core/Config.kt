@@ -40,9 +40,15 @@ data class GlassConfig(
      */
     val defaultModels: Map<String, String> = mapOf(
         "openai" to "gpt-4o-mini",
-        "gemini" to "gemini-3.6-flash",
+        "gemini" to "gemini-3.1-flash-lite",
         "claude" to "claude-haiku-5-5",
     ),
+    /**
+     * Ücretsiz katman: her modelin ayrı kotası var. Sırayla denenir; 429 (kota) alan model
+     * `rateLimitCooldownMs` boyunca atlanır. Ölçüm (6 Aralık 2026): 3.1-flash-lite ~1 sn, Türkçesi doğru.
+     */
+    val geminiModels: List<String> = listOf("gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.6-flash"),
+    val rateLimitCooldownMs: Long = 600_000,
     /** Gemini 3.x düşünme seviyesi; gözlükte gecikme için en düşük. */
     val geminiThinkingLevel: String = "MINIMAL",
     /** Düşünme token'ları da bu sınırdan yer; düşük tutulursa cevap yarıda kesilir. */
