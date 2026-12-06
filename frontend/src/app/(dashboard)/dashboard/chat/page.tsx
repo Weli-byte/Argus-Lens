@@ -48,6 +48,7 @@ interface MediaFile {
   preview: string;
 }
 import { useLocale, pct } from "@/lib/i18n";
+import { config } from "@/lib/config";
 
 export default function AIChatPage() {
   const { t, locale } = useLocale();
@@ -100,7 +101,7 @@ export default function AIChatPage() {
 
   const fetchSessions = async () => {
     try {
-      const res = await fetch("http://127.0.0.1:8090/api/v1/chat/sessions");
+      const res = await fetch(`${config.api.baseUrl}/api/v1/chat/sessions`);
       if (res.ok) {
         const data = await res.json();
         setSessions(data);
@@ -117,7 +118,7 @@ export default function AIChatPage() {
   const loadSessionMessages = async (sid: string) => {
     setLoading(true);
     try {
-      const res = await fetch(`http://127.0.0.1:8090/api/v1/chat/session/${sid}`);
+      const res = await fetch(`${config.api.baseUrl}/api/v1/chat/session/${sid}`);
       if (res.ok) {
         const data = await res.json();
         const formatted = data.messages.map((m: any, idx: number) => {
@@ -177,7 +178,7 @@ export default function AIChatPage() {
     e.stopPropagation();
     if (confirm("Bu sohbeti kalıcı olarak silmek istiyor musunuz?")) {
       try {
-        const res = await fetch(`http://127.0.0.1:8090/api/v1/chat/session/${sid}`, {
+        const res = await fetch(`${config.api.baseUrl}/api/v1/chat/session/${sid}`, {
           method: "DELETE"
         });
         if (res.ok) {
@@ -263,7 +264,7 @@ export default function AIChatPage() {
     setSelectedMedia(null);
 
     try {
-      const response = await fetch("http://127.0.0.1:8090/api/v1/chat/converse", {
+      const response = await fetch(`${config.api.baseUrl}/api/v1/chat/converse`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

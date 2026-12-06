@@ -10,7 +10,9 @@ build/
 .venv/
 venv/
 *.log
-models/
+# models/: yalniz Python ORM modelleri (models/*.py) depoda; agirliklar disarida.
+/models/*
+!/models/*.py
 yolov8m-worldv2.pt
 scratch/
 .system_generated/

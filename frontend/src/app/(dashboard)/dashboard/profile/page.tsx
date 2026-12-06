@@ -25,6 +25,7 @@ interface ProfileState {
   admin_record?: AdminRecord;
 }
 import { useT } from "@/lib/i18n";
+import { config } from "@/lib/config";
 
 export default function HealthProfilePage() {
   const t = useT();
@@ -52,7 +53,7 @@ export default function HealthProfilePage() {
   const fetchProfile = async () => {
     setLoading(true);
     try {
-      const res = await fetch("http://127.0.0.1:8090/api/v1/profile");
+      const res = await fetch(`${config.api.baseUrl}/api/v1/profile`);
       if (res.ok) {
         const data = await res.json();
         setProfile(data);
@@ -68,7 +69,7 @@ export default function HealthProfilePage() {
     if (!profile) return;
     setSaving(true);
     try {
-      const res = await fetch("http://127.0.0.1:8090/api/v1/profile", {
+      const res = await fetch(`${config.api.baseUrl}/api/v1/profile`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -97,7 +98,7 @@ export default function HealthProfilePage() {
   const handleAddWater = async (amount: number) => {
     if (!profile) return;
     try {
-      const res = await fetch("http://127.0.0.1:8090/api/v1/profile/water", {
+      const res = await fetch(`${config.api.baseUrl}/api/v1/profile/water`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ amount }),
@@ -115,7 +116,7 @@ export default function HealthProfilePage() {
     setGeneratingReport(true);
     setAiReport(null);
     try {
-      const res = await fetch("http://127.0.0.1:8090/api/v1/profile/generate-report", { method: "POST" });
+      const res = await fetch(`${config.api.baseUrl}/api/v1/profile/generate-report`, { method: "POST" });
       if (res.ok) {
         const data = await res.json();
         setAiReport(data.report || data.error);
@@ -148,7 +149,7 @@ export default function HealthProfilePage() {
     formData.append("file", file);
 
     try {
-      const res = await fetch("http://127.0.0.1:8090/api/v1/profile/upload-enabiz", {
+      const res = await fetch(`${config.api.baseUrl}/api/v1/profile/upload-enabiz`, {
         method: "POST", body: formData,
       });
 

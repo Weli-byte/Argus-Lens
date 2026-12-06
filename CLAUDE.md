@@ -5,7 +5,7 @@ Biyonik lens sağlık platformu: gerçek zamanlı göz kamerası simülasyonu, A
 ## Mimari
 
 ```
-main.py                 # FastAPI giriş noktası (port 8000)
+main.py                 # FastAPI giriş noktası (port 8090, ARGUS_PORT ile değişir)
 api/                    # REST rotaları (auth, chat, profile, vitals, detect, v1/*)
 ai/                     # Modeller: GroundingDINO, temporal transformer, chat/vital engine
 streaming/              # WebSocket yayın katmanı (telemetri, inference)
@@ -13,14 +13,14 @@ agents/ orchestration/  # Agent ve GPU orkestrasyon katmanları
 frontend/               # Next.js 16 (App Router) + Tailwind v4 — bkz. frontend/CLAUDE.md
 ```
 
-Frontend `http://127.0.0.1:8000` backend'ine bağlanır (REST + WS). Backend kapalıyken UI açılır; veri alanları boş kalır.
+Frontend `http://localhost:8090` backend'ine (`frontend/src/lib/config.ts`, NEXT_PUBLIC_API_URL) bağlanır (REST + WS). Backend kapalıyken UI açılır; veri alanları boş kalır.
 
 ## Komutlar
 
 ```bash
 # Backend
 pip install -r requirements.txt
-python main.py                      # FastAPI :8000
+python main.py                      # FastAPI :8090
 
 # Frontend
 cd frontend

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useVitalStore } from "@/store/vital-store";
 import type { VitalTelemetry } from "@/types";
+import { config } from "@/lib/config";
 
 export function useVitalStream() {
   const addRecord = useVitalStore((s) => s.addRecord);
@@ -21,7 +22,7 @@ export function useVitalStream() {
     // 1. Fetch initial history
     const fetchHistory = async () => {
       try {
-        const res = await fetch("http://127.0.0.1:8090/api/v1/vitals/history");
+        const res = await fetch(`${config.api.baseUrl}/api/v1/vitals/history`);
         if (res.ok) {
           const data = await res.json();
           setHistory(data);
@@ -36,7 +37,7 @@ export function useVitalStream() {
     // 2. Connect WebSocket
     const connect = () => {
       setConnectionStatus("connecting");
-      const wsUrl = "ws://127.0.0.1:8090/api/v1/vitals/stream";
+      const wsUrl = `${config.ws.url}/api/v1/vitals/stream`;
       
       const ws = new WebSocket(wsUrl);
       wsRef.current = ws;

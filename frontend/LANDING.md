@@ -306,5 +306,5 @@ npm run build && npm start
 npm run lint
 ```
 
-Backend (`http://127.0.0.1:8000`) kapalıyken landing tamamen çalışır;
+Backend (`http://127.0.0.1:8090`) kapalıyken landing tamamen çalışır;
 landing hiçbir API veya WebSocket çağrısı yapmaz.

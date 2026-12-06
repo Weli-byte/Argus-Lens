@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
+import os
 
 # .env dosyasını os.environ'a yükle. core/config.py bunu yalnızca kendi
 # Settings modeline okuyor; GOOGLE_CLIENT_ID gibi doğrudan os.getenv ile
@@ -467,4 +468,4 @@ app = create_app()
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("main:app", host="0.0.0.0", port=8090)
+    uvicorn.run("main:app", host="0.0.0.0", port=int(os.environ.get("ARGUS_PORT", "8090")))

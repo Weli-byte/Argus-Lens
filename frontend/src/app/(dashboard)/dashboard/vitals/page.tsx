@@ -35,6 +35,7 @@ import {
   CartesianGrid
 } from "recharts";
 import { useLocale, pct } from "@/lib/i18n";
+import { config } from "@/lib/config";
 
 export default function VitalMonitorPage() {
   const { t, locale } = useLocale();
@@ -68,7 +69,7 @@ export default function VitalMonitorPage() {
     
     setGeneratingReport(true);
     try {
-      const res = await fetch("http://127.0.0.1:8090/api/v1/vitals/report", {
+      const res = await fetch(`${config.api.baseUrl}/api/v1/vitals/report`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

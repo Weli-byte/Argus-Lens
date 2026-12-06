@@ -16,7 +16,7 @@ x-edge-common: &edge-common
     DATABASE_URL: "postgresql+asyncpg://arguslens:arguslens@postgres:5432/arguslens"
     AUTONOMY_LEVEL: "${AUTONOMY_LEVEL:-autonomous}"
     FEDERATED_ENABLED: "true"
-    CLOUD_SYNC_URL: "http://coordinator:8000"
+    CLOUD_SYNC_URL: "http://coordinator:8090"
     LOG_LEVEL: "${LOG_LEVEL:-INFO}"
   volumes:
     - ./models:/app/models:ro
@@ -56,7 +56,7 @@ services:
       EDGE_NODE: "false"
       NODE_ID: "coordinator"
     ports:
-      - "8000:8000"
+      - "8090:8090"
     depends_on:
       redis:
         condition: service_healthy
@@ -71,7 +71,7 @@ services:
       NODE_ID: "edge-node-1"
       INFERENCE_STRATEGY: "edge_first"
     ports:
-      - "8001:8000"
+      - "8091:8090"
 
   edge-node-2:
     <<: *edge-common
@@ -81,7 +81,7 @@ services:
       NODE_ID: "edge-node-2"
       INFERENCE_STRATEGY: "edge_first"
     ports:
-      - "8002:8000"
+      - "8092:8090"
 
   prometheus:
     image: prom/prometheus:latest
