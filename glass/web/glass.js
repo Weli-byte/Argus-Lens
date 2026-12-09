@@ -4,6 +4,8 @@
 "use strict";
 
 const DRAW_TYPES = new Set(["detect", "card", "consent"]);
+// Meta Ray-Ban Display Web App modu (webapp.html): onay düğmeleri, "geri" = çift pinch, sahne zemini yok.
+const WEBAPP = document.body.dataset.mode === "webapp";
 const $ = (id) => document.getElementById(id);
 
 const state = {
@@ -78,7 +80,7 @@ function handle(msg) {
   }
   switch (msg.type) {
     case "event": return onEvent(msg);
-    case "scene": $("scene").textContent = msg.name || "";
+    case "scene": if (WEBAPP) return; $("scene").textContent = msg.name || "";
       if (msg.image) $("scene").style.backgroundImage = `url("${msg.image}")`;
       return;
     case "detect": return drawBoxes(msg.objects || []);
@@ -185,10 +187,13 @@ function showCard(item) {
   }));
   $("card-countdown").textContent = "";
   el.hidden = false;
+  const actions = $("card-actions");
+  if (actions) actions.hidden = !(WEBAPP && item.kind === "consent");
+  if (WEBAPP && item.kind === "consent") $("act-yes").focus();
   if (item.kind === "consent") {
     let left = msg.timeoutS || 20;
     const tick = () => {
-      $("card-countdown").textContent = `${left} sn · pinch = onay · çift pinch = ret`;
+      $("card-countdown").textContent = WEBAPP ? `${left} sn` : `${left} sn · pinch = onay · çift pinch = ret`;
       if (left-- <= 0) { hideCard(true); }
     };
     tick();
@@ -285,5 +290,17 @@ document.addEventListener("keydown", (e) => {
   if (k === "p") input("pinch");
   else if (k === "d") input("double_pinch");
 });
+
+if (WEBAPP) {
+  // Seç (Neural Band / dokunmatik) odaktaki düğmeye basar; Onayla = pinch, Reddet = çift pinch.
+  $("act-yes").onclick = () => input("pinch");
+  $("act-no").onclick = () => input("double_pinch");
+  // "Geri" hareketi tarayıcı geçmişi olarak gelir: onay kartında ret (çift pinch).
+  history.pushState({ argus: 1 }, "");
+  window.addEventListener("popstate", () => {
+    if (state.card && state.card.kind === "consent") input("double_pinch");
+    history.pushState({ argus: 1 }, "");
+  });
+}
 
 connect();

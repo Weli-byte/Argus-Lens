@@ -18,6 +18,9 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -49,7 +52,7 @@ private fun rememberMicPermission(onGranted: () -> Unit): () -> Unit {
 
 @Composable
 fun WhisperAskControls(vm: GlassViewModel) {
-    var question by remember { mutableStateOf("") }
+    var question by rememberSaveable { mutableStateOf("") }
     var recording by remember { mutableStateOf(false) }
     val speak = rememberMicPermission {
         if (vm.sttMethod == "sunucu" && recording) { vm.finishVoiceQuestion(); recording = false }
@@ -275,7 +278,7 @@ fun LensMemorySettings(vm: GlassViewModel) {
 /** Sprint 5: serbest komut (mail taslağı / takvim / not). Eylem yalnızca gözlükte pinch ile çalışır. */
 @Composable
 fun CommandControls(vm: GlassViewModel) {
-    var command by remember { mutableStateOf("") }
+    var command by rememberSaveable { mutableStateOf("") }
     val speak = rememberMicPermission { vm.startVoiceCommand() }
     OutlinedTextField(command, { command = it }, label = { Text("ör. Hocaya planı gönder") }, modifier = Modifier.fillMaxWidth())
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -297,6 +300,35 @@ fun NotesList(vm: GlassViewModel) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(n, modifier = Modifier.weight(1f))
             TextButton(onClick = { vm.deleteNote(i) }) { Text("Sil") }
+        }
+    }
+}
+
+
+/** Sprint 6: simülasyon (relay) / gerçek Ray-Ban Display (Meta DAT) / sahte Ray-Ban Display (gözlüksüz test). */
+@Composable
+fun GlassesModeControls(vm: GlassViewModel) {
+    val activity = LocalContext.current as? android.app.Activity
+    listOf(
+        "simulasyon" to "Web simülasyonu (aktarım sunucusu)",
+        "gozluk" to "Ray-Ban Display (Meta AI uygulaması gerekir)",
+        "sahte" to "Sahte Ray-Ban Display (gözlüksüz test)",
+    ).forEach { (id, label) ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(vm.glassesMode == id, { vm.changeGlassesMode(id) }); Text(label)
+        }
+    }
+    if (vm.datStatus.isNotEmpty()) Text(vm.datStatus, style = MaterialTheme.typography.bodySmall)
+    if (vm.glassesMode == "gozluk" && activity != null) {
+        OutlinedButton(onClick = { vm.registerGlasses(activity) }) { Text("Gözlüğü kaydet (Meta AI)") }
+    }
+    if (vm.glassesMode == "sahte") {
+        Text("Sahte gözlüğün ekranı:", style = MaterialTheme.typography.titleSmall)
+        key(vm.previewNonce) {
+            androidx.compose.ui.viewinterop.AndroidView(
+                factory = { ctx -> vm.glassesPreview(ctx) ?: android.widget.TextView(ctx).apply { text = "Önizleme hazırlanıyor…" } },
+                modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+            )
         }
     }
 }

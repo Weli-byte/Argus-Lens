@@ -14,7 +14,11 @@ android {
         minSdk = 29 // Android 10 (SPEC 2)
         targetSdk = 35
         versionCode = 1
-        versionName = "0.1.0-s1"
+        versionName = "0.6.0"
+        // Meta DAT: geliştirici modunda ikisi de "0"; yayın için Wearables Developer Center'dan alınır.
+        // Metin kaynağı olarak verilir: manifestte "0" sayı sayılıyor ve kit okuyamıyor.
+        resValue("string", "mwdat_application_id", "0")
+        resValue("string", "mwdat_client_token", "0")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -29,7 +33,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; resValues = true }
 }
 
 kotlin {
@@ -61,6 +65,13 @@ dependencies {
     implementation("androidx.room:room-runtime:$room")
     ksp("androidx.room:room-compiler:$room")
     implementation("com.google.android.gms:play-services-location:21.3.0")
+
+    // Sprint 6: Meta Wearables Device Access Toolkit (Maven Central)
+    val mwdat = "1.1.0"
+    implementation("com.meta.wearable:mwdat-core:$mwdat")
+    implementation("com.meta.wearable:mwdat-display:$mwdat")
+    implementation("com.meta.wearable:mwdat-inputs:$mwdat")
+    implementation("com.meta.wearable:mwdat-mockdevice:$mwdat")
 
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")

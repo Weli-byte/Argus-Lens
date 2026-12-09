@@ -61,7 +61,22 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handleDat(intent)
         setContent { GlassTheme { GlassApp(vm) } }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        handleDat(intent)
+    }
+
+    /** Meta AI uygulamasından dönen kayıt sonucu (argusglass://...). */
+    private fun handleDat(intent: android.content.Intent?) {
+        if (intent?.data?.scheme != "argusglass") return
+        runCatching {
+            com.meta.wearable.dat.core.Wearables.initialize(this)
+            com.meta.wearable.dat.core.Wearables.handleIntent(intent) { }
+        }
     }
 
     // Sensörler yalnızca uygulama ön plandayken çalışır (SPEC S3: "yalnızca ön planda ve izinle").
@@ -119,7 +134,7 @@ private fun ControlTab(vm: GlassViewModel) {
             VisionControls(vm)
         }
         Section("Bildirim (Dikkat Bütçesi)") {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(Importance.LOW to "Düşük", Importance.NORMAL to "Normal", Importance.HIGH to "Yüksek", Importance.CRITICAL to "Kritik")
                     .forEach { (imp, label) -> OutlinedButton(onClick = { vm.sendNotification(imp) }) { Text(label) } }
             }
@@ -186,6 +201,9 @@ private fun SettingsTab(vm: GlassViewModel) {
     var url by remember { mutableStateOf(vm.relayUrl) }
     var code by remember { mutableStateOf(vm.room) }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+        Section("Gözlük bağlantısı") {
+            GlassesModeControls(vm)
+        }
         Section("Gözlük simülasyonu (aktarım)") {
             OutlinedTextField(url, { url = it }, label = { Text("Aktarım adresi (ör. ws://192.168.1.20:8765)") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(code, { code = it }, label = { Text("Oda kodu") }, modifier = Modifier.fillMaxWidth())

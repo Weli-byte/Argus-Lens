@@ -1,0 +1,26 @@
+/* Ray-Ban Display Web App: toplamalı (additive) ışık ekranı. Siyah = saydam; yalnızca ışık veren piksel görünür.
+   Bu yüzden zemin tam siyah, yazı ve çizgiler parlak; gölge ve yarı saydam gri kullanılmaz. 600x600 hedef. */
+:root {
+  --hud-bg: #000;
+  --hud-text: #ffffff;
+  --muted: #b8c4cf;
+}
+html, body { background: #000; margin: 0; overflow: hidden; }
+main { max-width: none; padding: 0; }
+#status { position: absolute; top: 4px; left: 8px; z-index: 5; margin: 0; font-size: 14px; color: var(--muted); }
+#display {
+  width: 100vmin; max-width: 600px; height: 100vmin; max-height: 600px;
+  background: #000; border: none; border-radius: 0;
+}
+#card { background: #000; border-color: #fff; }
+#card.consent { border-color: #fff; border-width: 3px; }
+#boxes .label-bg { fill: #000; }
+#card-actions { display: flex; gap: 12px; margin-top: 10px; }
+#card-actions[hidden] { display: none; }
+#card-actions button {
+  flex: 1; font-size: 24px; padding: 10px; color: #fff; background: #000;
+  border: 2px solid #fff; border-radius: 12px;
+}
+#card-actions button:focus { outline: 4px solid #fff; outline-offset: 2px; }
+#pairing { background: #000; }
+#room-code { color: #fff; }

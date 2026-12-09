@@ -84,6 +84,17 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
         onDisconnected = { engine.onDisconnected(); sync() },
     )
 
+    /** Sprint 6: gerçek Ray-Ban Display (Meta DAT). Motor hangi aktarımın kullanıldığını bilmez. */
+    private val dat: DatTransport = DatTransport(app, { s -> datStatus = s; connected = dat.connected }, { engine.onDisconnected(); sync() })
+    private val link = glass.core.SwitchableTransport(transport)
+    /** "simulasyon" | "gozluk" | "sahte" */
+    var glassesMode by mutableStateOf(prefs.getString("glassesMode", "simulasyon") ?: "simulasyon")
+        private set
+    var datStatus by mutableStateOf("")
+        private set
+    var previewNonce by mutableStateOf(0)
+        private set
+
     /** Sprint 5: gerçek eylemler (mail taslağı / takvim ekranı / not). Yalnızca onaylı sonuçla çağrılır. */
     private val platform = AndroidPlatform(app, { notice(it) }, { refreshNotes() })
     val notes = mutableStateListOf<String>()
@@ -91,7 +102,7 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
     /** Kalıcı denetim kaydı (Room). */
     private val auditLog = RoomAuditLog(app)
 
-    private val engine: GlassEngine = GlassEngine(transport, platform, audit = auditLog, lensStore = RoomLensStore(app)).also { e ->
+    private val engine: GlassEngine = GlassEngine(link, platform, audit = auditLog, lensStore = RoomLensStore(app)).also { e ->
         e.onPhoneNotice = { notice(it) }
     }
 
@@ -188,7 +199,11 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
     fun onForeground() { foreground = true; if (sensorMode == "otomatik") sensors.start() }
     fun onBackground() { foreground = false; sensors.stop() }
 
+    private var modeApplied = false
+
     fun tick() {
+        if (!modeApplied) { modeApplied = true; if (glassesMode != "simulasyon") applyGlassesMode() }
+        if (glassesMode != "simulasyon") connected = dat.connected
         if (sensorMode == "otomatik") {
             if (ticks++ % 3 == 0) sensors.poll()
             val r = sensors.readings(null, null)
@@ -262,6 +277,29 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun disconnect() = transport.close()
+
+    fun changeGlassesMode(mode: String) {
+        glassesMode = mode
+        prefs.edit().putString("glassesMode", mode).apply()
+        applyGlassesMode()
+    }
+
+    private fun applyGlassesMode() {
+        when (glassesMode) {
+            "simulasyon" -> { dat.stop(); link.switchTo(transport); datStatus = "" }
+            else -> {
+                transport.close()
+                link.switchTo(dat)
+                datStatus = "Bağlanıyor…"
+                dat.start(mock = glassesMode == "sahte")
+                previewNonce++
+            }
+        }
+        connected = link.connected
+    }
+
+    fun registerGlasses(activity: android.app.Activity) = dat.register(activity)
+    fun glassesPreview(ctx: android.content.Context): android.view.View? = dat.previewView(ctx)
 
     fun setSensors(speed: Float = speedKmh, vehicle: Boolean = inVehicle, meeting: Boolean = inMeeting) {
         speedKmh = speed; inVehicle = vehicle; inMeeting = meeting
@@ -668,6 +706,7 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         transport.close()
+        dat.release()
         phoneStt.release()
         recorder.stop()
         background.shutdown()

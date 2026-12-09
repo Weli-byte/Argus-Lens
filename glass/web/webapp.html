@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=600, height=600, initial-scale=1">
+  <!-- Meta Ray-Ban Display Web App (SPEC S6 madde 5). Gözlükte açılır; telefon/aktarım ile aynı protokol. -->
+  <meta name="mrbd-web-app-capable" content="yes">
+  <title>Argus Glass</title>
+  <link rel="stylesheet" href="glass.css">
+  <link rel="stylesheet" href="webapp.css">
+</head>
+<body data-mode="webapp">
+  <main>
+    <p id="status" role="status">Bağlanıyor…</p>
+    <section id="display" aria-label="Argus Glass" data-level="L0" data-profile="off">
+      <div id="scene" hidden></div>
+      <svg id="boxes" viewBox="0 0 600 600" aria-hidden="true"></svg>
+      <div id="edge-left" class="edge" aria-hidden="true">◀</div>
+      <div id="edge-right" class="edge" aria-hidden="true">▶</div>
+      <div id="card" hidden>
+        <div id="card-title"></div>
+        <ol id="card-lines"></ol>
+        <div id="card-countdown"></div>
+        <div id="card-actions" hidden>
+          <button id="act-yes" type="button">Onayla</button>
+          <button id="act-no" type="button">Reddet</button>
+        </div>
+      </div>
+      <div id="pairing">
+        <div>Oda kodu</div>
+        <div id="room-code">——</div>
+        <div class="hint">Telefonda Ayarlar → Oda kodu</div>
+      </div>
+      <div id="level-badge"></div>
+    </section>
+    <!-- Simülasyondaki yardımcı düğmeler gözlükte gizli; glass.js bunları bekler. -->
+    <div hidden><button id="btn-pinch"></button><button id="btn-double"></button><button id="btn-audio"></button><ol id="log"></ol></div>
+  </main>
+  <script src="glass.js"></script>
+</body>
+</html>
