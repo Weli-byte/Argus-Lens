@@ -84,10 +84,11 @@ class ProvidersTest {
 class EngineTest {
     private class MutableClock(var t: Long = 12 * 3_600_000L) : Clock { override fun nowMs() = t }
 
+    private val clock = MutableClock()
+
     private fun setup(): Triple<GlassEngine, FakeTransport, MutableList<Action>> {
         val tr = FakeTransport()
         val runs = mutableListOf<Action>()
-        val clock = MutableClock()
         val e = GlassEngine(tr, { runs += it }, clock = clock, zone = ZoneOffset.UTC)
         return Triple(e, tr, runs)
     }
@@ -134,6 +135,7 @@ class EngineTest {
         val (e, tr, runs) = setup()
         val msg = e.requestAction(Action.Note("süt al"))
         assertIs<ConsentMsg>(msg)
+        clock.t += 600 // S7: kartın ilk 600 ms'indeki pinch yok sayılır
         tr.receive(InputMsg(Gesture.PINCH))
         assertEquals(1, runs.size)
         assertTrue(tr.sent.last() is ClearMsg)

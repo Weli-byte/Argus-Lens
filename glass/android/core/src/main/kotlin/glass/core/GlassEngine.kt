@@ -289,6 +289,9 @@ class GlassEngine(
 
     // ---------------- Gözlükten gelenler ----------------
 
+    /** Girdi kaynağını bağlar: gelen hareket gözlükten gelen `input` mesajıyla aynı yoldan işlenir. */
+    fun bindInput(source: InputSource) = source.start { g -> onMessage(InputMsg(g)) }
+
     fun onDisconnected() {
         consent.onDisconnect(now())?.let(::handleConsent)
     }

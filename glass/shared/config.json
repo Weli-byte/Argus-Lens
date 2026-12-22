@@ -10,6 +10,7 @@
   "nightEndHour": 7,
   "deferSummaryMaxItems": 3,
   "consentTimeoutS": 20,
+  "consentPinchGuardMs": 600,
   "tunnelCenterMin": 0.25,
   "tunnelCenterMax": 0.75,
   "earconCooldownMs": 3000,

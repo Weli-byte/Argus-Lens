@@ -211,9 +211,11 @@ class CardFittingTest {
 }
 
 class ListeningModeTest {
+    private var t = 12 * 3_600_000L
+
     private fun engine(): Pair<GlassEngine, FakeTransport> {
         val tr = FakeTransport()
-        return GlassEngine(tr, { error("dış eylem çalışmamalı") }, clock = { 12 * 3_600_000L }, zone = ZoneOffset.UTC) to tr
+        return GlassEngine(tr, { error("dış eylem çalışmamalı") }, clock = { t }, zone = ZoneOffset.UTC) to tr
     }
 
     @Test fun ambientMicClosedUntilPinch() {
@@ -223,6 +225,7 @@ class ListeningModeTest {
         val card = e.requestListeningMode()!!
         assertEquals("Yapay zekâ yardımcı açık", card.title)
         assertFalse(e.micAllowed(MicPurpose.AMBIENT)) // kart gösterildi ama onay yok
+        t += 600 // S7: kartın ilk 600 ms'indeki pinch yok sayılır
         tr.receive(InputMsg(Gesture.PINCH))
         assertTrue(e.micAllowed(MicPurpose.AMBIENT))
         e.stopListeningMode()

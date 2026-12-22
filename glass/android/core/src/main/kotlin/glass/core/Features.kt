@@ -140,7 +140,7 @@ class ConsentManager(
     private val cfg: GlassConfig = GlassConfig(),
 ) {
     private val executor = ActionExecutor(platform)
-    private data class Pending(val id: String, val action: Action, val deadlineMs: Long)
+    private data class Pending(val id: String, val action: Action, val deadlineMs: Long, val shownAtMs: Long = 0)
 
     private var pending: Pending? = null
     private val finished = mutableSetOf<String>()
@@ -155,7 +155,7 @@ class ConsentManager(
             return null
         }
         pending?.let { finish(it, ConsentDecision.REJECTED, ConsentHow.SUPERSEDED, nowMs) }
-        pending = Pending(id, action, nowMs + cfg.consentTimeoutS * 1000L)
+        pending = Pending(id, action, nowMs + cfg.consentTimeoutS * 1000L, shownAtMs = nowMs)
         val card = action.toCard()
         return ConsentMsg(id, card.title, card.lines, cfg.consentTimeoutS)
     }
@@ -164,7 +164,9 @@ class ConsentManager(
         tick(nowMs)?.let { return it }
         val p = pending ?: return null
         return when (gesture) {
-            Gesture.PINCH -> finish(p, ConsentDecision.APPROVED, ConsentHow.PINCH, nowMs)
+            // Kazara pinch koruması: kartın ilk `consentPinchGuardMs`'inde gelen pinch yok sayılır (kart açık kalır).
+            Gesture.PINCH -> if (nowMs - p.shownAtMs < cfg.consentPinchGuardMs) null
+                else finish(p, ConsentDecision.APPROVED, ConsentHow.PINCH, nowMs)
             Gesture.DOUBLE_PINCH -> finish(p, ConsentDecision.REJECTED, ConsentHow.DOUBLE_PINCH, nowMs)
         }
     }

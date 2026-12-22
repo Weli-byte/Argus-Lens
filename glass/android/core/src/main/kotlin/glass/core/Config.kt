@@ -25,6 +25,8 @@ data class GlassConfig(
     val deferSummaryMaxItems: Int = 3,
     // 6.4 Onay
     val consentTimeoutS: Int = 20,
+    /** Sprint 7: onay kartının ilk bu kadar ms'inde gelen pinch yok sayılır (kazara tetik). */
+    val consentPinchGuardMs: Long = 600,
     // 6.5 Telafi
     val tunnelCenterMin: Double = 0.25,
     val tunnelCenterMax: Double = 0.75,
