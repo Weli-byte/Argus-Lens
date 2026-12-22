@@ -1,0 +1,102 @@
+/* Argus Glass 3D simülatör. Ekran (#display) kuralları glass.css'te (SPEC 6.12); burada yalnızca yerleşim ve
+   gerçek gözlüğe benzetme: dalga kılavuzu ekranı "toplamalı" ışıktır — siyah saydam görünür, açık renk parlar. */
+
+body[data-mode="sim3d"] {
+  margin: 0;
+  height: 100vh;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  background: #05070a;
+}
+
+#stage { position: relative; overflow: hidden; background: #0a0d11; }
+#cam, #three-host { position: absolute; inset: 0; width: 100%; height: 100%; }
+#cam { object-fit: cover; transform: scaleX(-1); /* ayna: kullanıcı kendi bakış yönünü görür */ }
+#three-host canvas, #three-host > div { position: absolute; inset: 0; }
+
+body[data-view="goz"][data-bg="kamera"] #three-host { visibility: hidden; }
+body[data-view="goz"][data-bg="oda"] #cam { visibility: hidden; }
+body[data-view="dis"] #cam { visibility: hidden; }
+
+/* ---- Göz görünümü: sağ gözde tek ekran ---- */
+#eye-overlay { position: absolute; inset: 0; pointer-events: none; }
+body[data-view="goz"] #display {
+  position: absolute;
+  width: var(--hud-size, min(34vw, 62vh));
+  max-width: none;
+  left: var(--hud-left, 60%);
+  top: var(--hud-top, 54%);
+  transform: translate(-50%, -50%);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  mix-blend-mode: screen;          /* toplamalı ekran: koyu = saydam */
+  filter: drop-shadow(0 0 6px rgba(190, 235, 255, 0.35));
+  opacity: var(--hud-opacity, 0.95);
+  transition: opacity 0.25s ease;
+}
+/* Göz görünümünde sahne fotoğrafı yok: dünya web kamerasından ya da 3D odadan gelir */
+body[data-mode="sim3d"] #scene { display: none; }
+body[data-mode="sim3d"] #display { --hud-bg: rgba(0, 0, 0, 0.9); }
+body[data-mode="sim3d"].screen-off #display { opacity: 0 !important; }
+
+/* Sol göz için ince işaret: ekranın tek gözde olduğu hissedilsin */
+body[data-view="goz"] #stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 120% 95% at 50% 50%, transparent 62%, rgba(0, 0, 0, 0.55) 100%);
+}
+
+/* ---- Dış görünüm: ekran CSS3D ile sağ lensin üstüne yerleşir (scene.js) ---- */
+body[data-view="dis"] #display {
+  width: 600px;
+  max-width: none;
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+  backface-visibility: hidden;    /* dışarıdan bakınca ekran görünmez (ışık sızması çok düşük) */
+  opacity: 0.92;
+}
+
+#card-actions { display: flex; gap: 12px; margin-top: 8px; font-size: 22px; }
+#card-actions .act { padding: 4px 14px; border-radius: 999px; border: 2px solid rgba(255, 255, 255, 0.5); }
+#card-actions .act.focus { background: #f4f8fb; color: #000; border-color: #f4f8fb; }
+
+#sim-note, #toast {
+  position: absolute; left: 16px; top: 16px; max-width: 60%;
+  background: rgba(13, 17, 23, 0.92); color: #e6edf3;
+  border: 1px solid rgba(0, 212, 255, 0.25); border-radius: 10px;
+  padding: 10px 14px; font-size: 14px;
+}
+#toast { top: auto; bottom: 16px; }
+
+/* ---- Yan panel ---- */
+#panel {
+  overflow-y: auto; padding: 16px; background: #0d1117;
+  border-left: 1px solid rgba(0, 212, 255, 0.12);
+}
+#panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: #9fb0c0; margin: 0 0 8px; }
+#panel .group { margin-bottom: 18px; }
+#panel .row { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+#panel button {
+  background: #111827; color: #e6edf3; border: 1px solid rgba(0, 212, 255, 0.2);
+  border-radius: 8px; padding: 7px 12px; cursor: pointer; font: inherit; font-size: 14px;
+}
+#panel button.on, #panel button[aria-pressed="true"] { border-color: #00d4ff; color: #00d4ff; }
+#panel .small { font-size: 12.5px; color: #9fb0c0; }
+#panel a { color: #00d4ff; }
+.keys { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 8px; }
+.keys td { padding: 3px 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); vertical-align: top; }
+.keys td:first-child { white-space: nowrap; color: #9fb0c0; }
+kbd { background: #1b2430; border-radius: 4px; padding: 1px 5px; font-size: 12px; }
+#log-wrap ol { max-height: 180px; overflow: auto; font-size: 12px; padding-left: 18px; }
+
+/* Dış görünümde ekran camın üstünde ışık gibi: koyu zemin yok, yazı ve kutular hafif parlar */
+body[data-view="dis"] #display { --hud-bg: rgba(0, 0, 0, 0.12); }
+body[data-view="dis"] #display #card { border-color: rgba(200, 240, 255, 0.7); }
+body[data-view="dis"] #display #boxes .label-bg { fill: rgba(0, 0, 0, 0.12); }
+body[data-view="dis"] #display * { text-shadow: 0 0 8px rgba(170, 230, 255, 0.9); }
+body[data-view="dis"] #pairing { background: transparent; }

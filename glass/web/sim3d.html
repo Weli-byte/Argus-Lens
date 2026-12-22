@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Argus Glass · 3D gözlük simülatörü</title>
+  <link rel="stylesheet" href="glass.css">
+  <link rel="stylesheet" href="sim3d.css">
+  <script type="importmap">
+    { "imports": {
+        "three": "./vendor/three/build/three.module.js",
+        "three/addons/": "./vendor/three/addons/"
+    } }
+  </script>
+</head>
+<body data-mode="sim3d" data-view="goz">
+  <div id="stage">
+    <video id="cam" playsinline muted aria-hidden="true"></video>
+    <div id="three-host" aria-hidden="true"></div>
+    <div id="eye-overlay">
+      <!-- 600x600 ekran: SPEC 6.12. Kimlikler index.html ile aynı (glass.js aynen çalışır). -->
+      <section id="display" aria-label="Gözlük ekranı" data-level="L0" data-profile="off">
+        <div id="scene"></div>
+        <svg id="boxes" viewBox="0 0 600 600" aria-hidden="true"></svg>
+        <div id="edge-left" class="edge" aria-hidden="true">◀</div>
+        <div id="edge-right" class="edge" aria-hidden="true">▶</div>
+        <div id="card" hidden>
+          <div id="card-title"></div>
+          <ol id="card-lines"></ol>
+          <div id="card-actions" hidden>
+            <span id="act-focus-yes" class="act focus">Onayla</span>
+            <span id="act-focus-no" class="act">Reddet</span>
+          </div>
+          <div id="card-countdown"></div>
+        </div>
+        <div id="pairing">
+          <div>Oda kodu</div>
+          <div id="room-code">——</div>
+          <div class="hint">Telefonda Ayarlar → Oda kodu</div>
+        </div>
+        <div id="level-badge"></div>
+      </section>
+    </div>
+    <div id="sim-note" role="status" hidden></div>
+    <div id="toast" role="status" hidden></div>
+  </div>
+
+  <aside id="panel">
+    <header>
+      <h1>Argus Glass <span>3D gözlük simülatörü</span></h1>
+      <p id="status" role="status">Bağlanıyor…</p>
+    </header>
+
+    <section class="group" aria-label="Görünüm">
+      <h2>Görünüm</h2>
+      <div class="row">
+        <button id="view-goz" type="button" class="on">Göz görünümü</button>
+        <button id="view-dis" type="button">Dış görünüm</button>
+      </div>
+      <div class="row">
+        <button id="share-cam" type="button" aria-pressed="false">Kamerayı paylaş</button>
+        <button id="btn-audio" type="button">Sesi aç</button>
+      </div>
+      <div class="row">
+        <label><input type="radio" name="renk" value="kaplumbaga" checked> Kaplumbağa</label>
+        <label><input type="radio" name="renk" value="siyah"> Siyah</label>
+      </div>
+      <p class="small">Kamera kareleri yalnızca bellekte işlenir, kaydedilmez. Paylaşım kapalıyken telefona kare gitmez.</p>
+    </section>
+
+    <section class="group" aria-label="Bileklik">
+      <h2>Bileklik (Neural Band hareketleri)</h2>
+      <table class="keys">
+        <tr><td><kbd>P</kbd> / sol tık</td><td>Başparmak–işaret pinch: seç / onayla</td></tr>
+        <tr><td><kbd>B</kbd></td><td>Başparmak–orta pinch: geri / reddet</td></tr>
+        <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Başparmak kaydırma: Onayla/Reddet odağı</td></tr>
+        <tr><td><kbd>W</kbd></td><td>Orta parmak çift pinch: ekranı aç/kapat</td></tr>
+        <tr><td><kbd>P</kbd> basılı + tekerlek</td><td>Pinch + bilek çevirme: ses seviyesi</td></tr>
+      </table>
+      <div class="row">
+        <button id="btn-pinch" type="button">Pinch</button>
+        <button id="btn-double" type="button">Geri (B)</button>
+      </div>
+      <p id="volume" class="small">Ses: 70%</p>
+    </section>
+
+    <section class="group" id="specs" aria-label="Gözlük özellikleri">
+      <h2>Taklit edilen gerçek özellikler</h2>
+      <ul class="small">
+        <li>Tek ekran, sağ lens, 600×600, 20° görüş alanı</li>
+        <li>İçerik 30 Hz; ekran ışığı dışarıdan neredeyse görünmez</li>
+        <li>Kamera: bilgisayarın web kamerası (gözlük kamerası yerine)</li>
+        <li>Kaynaklar: glass/docs/BILEKLIK_KARAR.md</li>
+      </ul>
+      <p class="small"><a href="index.html">2B simülasyon</a></p>
+    </section>
+
+    <section id="log-wrap" class="group">
+      <h2>Gelen mesajlar</h2>
+      <ol id="log"></ol>
+    </section>
+  </aside>
+
+  <script src="glass.js"></script>
+  <script type="module" src="sim3d/main.js"></script>
+</body>
+</html>

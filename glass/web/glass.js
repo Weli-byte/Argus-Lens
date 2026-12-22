@@ -6,6 +6,8 @@
 const DRAW_TYPES = new Set(["detect", "card", "consent"]);
 // Meta Ray-Ban Display Web App modu (webapp.html): onay düğmeleri, "geri" = çift pinch, sahne zemini yok.
 const WEBAPP = document.body.dataset.mode === "webapp";
+// 3D simülatör (sim3d.html): tuşları sim3d/band.js yönetir (gerçek Neural Band hareket eşlemesi).
+const SIM3D = document.body.dataset.mode === "sim3d";
 const $ = (id) => document.getElementById(id);
 
 const state = {
@@ -193,7 +195,7 @@ function showCard(item) {
   if (item.kind === "consent") {
     let left = msg.timeoutS || 20;
     const tick = () => {
-      $("card-countdown").textContent = WEBAPP ? `${left} sn` : `${left} sn · pinch = onay · çift pinch = ret`;
+      $("card-countdown").textContent = WEBAPP ? `${left} sn` : SIM3D ? `${left} sn` : `${left} sn · pinch = onay · çift pinch = ret`;
       if (left-- <= 0) { hideCard(true); }
     };
     tick();
@@ -246,7 +248,7 @@ function earcon(msg) {
   const panner = ctx.createStereoPanner();
   panner.pan.value = pan;
   panner.connect(ctx.destination);
-  const vol = 0.08 + 0.2 * Math.max(0, Math.min(1, Number(msg.intensity) || 0.5));
+  const vol = (0.08 + 0.2 * Math.max(0, Math.min(1, Number(msg.intensity) || 0.5))) * (state.volume ?? 1);
   // Yakın nesne: 2-3 kısa darbe (tekrar sıklığı artar); yanıp sönme yok, yalnızca ses.
   for (let i = 0; i < pulses; i++) {
     const osc = ctx.createOscillator();
@@ -265,6 +267,7 @@ function earcon(msg) {
 function speak(text) {
   if (!("speechSynthesis" in window) || !text) return;
   const u = new SpeechSynthesisUtterance(text);
+  u.volume = state.volume ?? 1; // 3D simülatörde pinch + bilek çevirme ile ayarlanır
   u.lang = "tr-TR";
   u.rate = 1.05;
   speechSynthesis.cancel();
@@ -277,14 +280,16 @@ function input(gesture) {
   send({ type: "input", gesture });
 }
 
-$("btn-pinch").onclick = () => input("pinch");
-$("btn-double").onclick = () => input("double_pinch");
-$("btn-audio").onclick = () => {
+const onClick = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
+onClick("btn-pinch", () => input("pinch"));
+onClick("btn-double", () => input("double_pinch"));
+onClick("btn-audio", () => {
   const ctx = audioCtx();
   if (ctx && ctx.state === "suspended") ctx.resume();
   earcon({ tone: "bilgi", pan: 0, intensity: 0.3 });
-};
+});
 document.addEventListener("keydown", (e) => {
+  if (SIM3D || e.repeat) return; // basılı tutulan tuş tek hareket sayılır
   if (e.target instanceof HTMLInputElement) return;
   const k = e.key.toLowerCase();
   if (k === "p") input("pinch");
@@ -302,5 +307,8 @@ if (WEBAPP) {
     history.pushState({ argus: 1 }, "");
   });
 }
+
+// 3D simülatör modülleri için dışa açık arayüz (karar yine telefonda).
+window.glassSim = { input, send, state };
 
 connect();
