@@ -104,6 +104,7 @@ async function init() {
     clickEnabled: () => status3d.view === "goz",
   });
 
+  status3d.scene = !!scene;
   setInterval(() => { status3d.fps = scene ? scene.fps() : 0; }, 500);
   status3d.ready = true;
 }

@@ -51,6 +51,19 @@ jobs:
       - run: pip install -r glass/server/requirements-test.txt
       - run: python -m pytest -q glass/server/tests
 
+  sim3d-smoke:
+    name: 3D simülatör duman testi (Chromium, GPU'suz)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r glass/relay/requirements.txt pytest playwright websockets
+      - run: python -m playwright install --with-deps chromium
+      # fps testi GPU yoksa (SwiftShader) atlanır; diğer kurallar ve girdiler denetlenir.
+      - run: python -m pytest -q glass/tools/sim3d_smoke.py -p no:cacheprovider
+
   s3-scenario:
     name: Sürüş/dikkat senaryosu (masaüstü telefon + relay)
     runs-on: ubuntu-latest

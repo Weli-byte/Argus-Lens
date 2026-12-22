@@ -63,6 +63,12 @@ py -m venv .venv; .venv\Scripts\pip install -r requirements.txt
 
 Simülasyon ekranında bir **oda kodu** görünür. Telefonda Ayarlar → aktarım adresi `ws://<bilgisayarın IP'si>:8765` ve oda kodu → Bağlan. Tarayıcıda **P** = pinch, **D** = çift pinch. Ses için bir kez "Sesi aç" düğmesine basın.
 
+**3D gözlük simülatörü (S7)** — `http://localhost:8765/sim3d.html`
+
+Gerçek gözlük olmadan Ray-Ban Display davranışı: sağ gözde 600x600 tek ekran (20° görüş alanı), bilgisayarın web kamerası gözlük kamerası yerine, Blender'da üretilmiş gerçekçi gözlük ve bileklik modeli (dış görünüm), Neural Band hareketleri klavyede: **P**/sol tık = seç (pinch), **B** = geri (ret), **←/→** = onay kartında Onayla/Reddet odağı, **W** = ekranı aç/kapat, **P basılı + tekerlek** = ses. "Kamerayı paylaş" açılınca kareler (yalnızca bellekte, saniyede 1) telefona, oradan Argus Lens'e gider; kutular gözlük ekranına döner.
+
+Telefonsuz tam demo: `py -3.14 -m glass.server.glasses_api` (Lens) + `./run_demo.sh` + `python tools/fake_phone.py --room KOD --senaryo yok --lens http://127.0.0.1:8095`. Modelleri yeniden üretmek: `tools/blender/KAYNAKLAR.md`. Duman testi: `py -3.14 -m pytest -q tools/sim3d_smoke.py`. Bileklik araştırması: `docs/BILEKLIK_KARAR.md`.
+
 **Sahte telefon (Android'siz)**
 
 ```bash

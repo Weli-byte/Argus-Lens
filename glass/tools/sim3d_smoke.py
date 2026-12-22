@@ -25,9 +25,10 @@ from websockets.sync.client import connect as ws_connect
 GLASS = Path(__file__).resolve().parents[1]
 RELAY = GLASS / "relay"
 IMG = GLASS / "docs" / "img"
-PY = RELAY / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+_VENV = RELAY / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+PY = _VENV if _VENV.exists() else Path(sys.executable)  # CI: sanal ortam yok, aynı yorumlayıcı
 FAKE_CAM = ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"]
-GPU = ["--enable-gpu", "--ignore-gpu-blocklist", "--force_high_performance_gpu", "--use-angle=d3d11" if os.name == "nt" else "--use-gl=egl"]
+GPU = ["--enable-gpu", "--ignore-gpu-blocklist", "--force_high_performance_gpu", "--use-angle=d3d11"] if os.name == "nt" else []
 
 
 def _free_port() -> int:
@@ -206,6 +207,9 @@ def test_sekme_gizliyken_kare_gitmez(pw, relay):
 def test_gorunumler_ve_ekran_goruntusu(pw, relay):
     IMG.mkdir(parents=True, exist_ok=True)
     b, page, phone = open_sim(pw, relay, "SMK009")
+    if not page.evaluate("window.glassSim3d.scene"):
+        phone.close(); b.close()
+        pytest.skip("WebGL/3D sahne yok (GPU'suz ortam)")
     phone.send({"type": "detect", "objects": [
         {"label": "fincan 91%", "box": [0.18, 0.40, 0.25, 0.28], "conf": 0.91, "dashed": False},
         {"label": "Emin değilim", "box": [0.58, 0.30, 0.22, 0.22], "conf": 0.5, "dashed": True}]})
@@ -226,6 +230,9 @@ def test_gorunumler_ve_ekran_goruntusu(pw, relay):
 
 def test_fps_30_uzeri(pw, relay):
     b, page, phone = open_sim(pw, relay, "SMK010")
+    if not page.evaluate("window.glassSim3d.scene"):
+        phone.close(); b.close()
+        pytest.skip("WebGL/3D sahne yok (GPU'suz ortam)")
     page.click("#view-dis")
     time.sleep(5)
     fps = page.evaluate("window.glassSim3d.fps")

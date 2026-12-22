@@ -11,6 +11,6 @@ if [ ! -d .venv ]; then
 fi
 PY=.venv/bin/python
 [ -x "$PY" ] || PY=.venv/Scripts/python
-echo "Gözlük simülasyonu: http://localhost:${PORT}"
+echo "Gözlük simülasyonu: http://localhost:${PORT}  ·  3D simülatör: http://localhost:${PORT}/sim3d.html"
 echo "Telefon (ya da tools/fake_phone.py) için aktarım adresi: ws://<bu bilgisayarın IP'si>:${PORT}"
 exec "$PY" -m uvicorn relay:app --host 0.0.0.0 --port "$PORT"
