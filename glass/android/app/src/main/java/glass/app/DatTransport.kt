@@ -20,11 +20,14 @@ import com.meta.wearable.dat.display.views.TextStyle
 import com.meta.wearable.dat.inputs.addInputs
 import com.meta.wearable.dat.inputs.types.InputEvent
 import com.meta.wearable.dat.inputs.types.InputsConfiguration
+import com.meta.wearable.dat.inputs.types.NavDirection
 import com.meta.wearable.dat.mockdevice.MockDeviceKit
 import com.meta.wearable.dat.mockdevice.api.GlassesModel
 import com.meta.wearable.dat.mockdevice.api.MockDeviceKitConfig
 import com.meta.wearable.dat.mockdevice.api.MockGlasses
+import glass.core.ConsentFocus
 import glass.core.Gesture
+import glass.core.NavDir
 import glass.core.GlassesRuntime
 import glass.core.Msg
 import glass.core.Screen
@@ -143,8 +146,18 @@ class DatTransport(
             jobs += scope.launch {
                 inputs.events.collect { ev ->
                     when (ev) {
-                        is InputEvent.Select -> runtime.input(Gesture.PINCH)
+                        // Select odaktaki düğmeye basar (onay kartında Onayla/Reddet, yoksa pinch).
+                        is InputEvent.Select -> runtime.select()
+                        // Gerçek gözlük Back'i henüz göndermiyor (DAT Inputs); ret için Nav + Select kullanılır.
                         is InputEvent.Back -> runtime.input(Gesture.DOUBLE_PINCH)
+                        is InputEvent.Nav -> runtime.nav(
+                            when (ev.direction) {
+                                NavDirection.UP -> NavDir.UP
+                                NavDirection.DOWN -> NavDir.DOWN
+                                NavDirection.LEFT -> NavDir.LEFT
+                                NavDirection.RIGHT -> NavDir.RIGHT
+                            }
+                        )
                         else -> {}
                     }
                 }
@@ -169,8 +182,10 @@ class DatTransport(
                     text(s.title, TextStyle.HEADING, TextColor.PRIMARY)
                     s.lines.forEach { text(it, TextStyle.BODY, TextColor.PRIMARY) }
                     text("${s.secondsLeft} sn", TextStyle.META, TextColor.SECONDARY)
-                    button("Onayla", ButtonStyle.PRIMARY, IconName.CHECKMARK, { runtime.input(Gesture.PINCH) })
-                    button("Reddet", ButtonStyle.OUTLINE, IconName.X, { runtime.input(Gesture.DOUBLE_PINCH) })
+                    // Odaktaki düğme dolu (PRIMARY), diğeri çerçeveli; bileklikte sağ/sol odağı değiştirir.
+                    val yes = s.focus == ConsentFocus.APPROVE
+                    button("Onayla", if (yes) ButtonStyle.PRIMARY else ButtonStyle.OUTLINE, IconName.CHECKMARK, { runtime.input(Gesture.PINCH) })
+                    button("Reddet", if (yes) ButtonStyle.OUTLINE else ButtonStyle.PRIMARY, IconName.X, { runtime.input(Gesture.DOUBLE_PINCH) })
                 }
                 is Screen.Detections -> s.items.forEach { o ->
                     // Kesikli çerçeve yok: "Emin değilim" metin olarak ve ikincil renkle (düşük kontrastta birincil) ayırt edilir.

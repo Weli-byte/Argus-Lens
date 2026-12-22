@@ -15,8 +15,17 @@ sealed class Screen {
     data object Empty : Screen()
     data class Detections(val items: List<DetectBox>, val lowContrast: Boolean) : Screen()
     data class Info(val title: String, val lines: List<String>, val critical: Boolean, val lowContrast: Boolean) : Screen()
-    data class Consent(val id: String, val title: String, val lines: List<String>, val secondsLeft: Int) : Screen()
+    data class Consent(
+        val id: String, val title: String, val lines: List<String>, val secondsLeft: Int,
+        val focus: ConsentFocus = ConsentFocus.APPROVE,
+    ) : Screen()
 }
+
+/** Onay kartında odaktaki düğme. Varsayılan Onayla: "pinch = onay" kuralı (6.4) korunur. */
+enum class ConsentFocus { APPROVE, REJECT }
+
+/** Bileklik/dokunmatik yön olayı (DAT `Nav`). */
+enum class NavDir { UP, DOWN, LEFT, RIGHT }
 
 class GlassesRuntime(
     private val clock: () -> Long,
@@ -37,6 +46,7 @@ class GlassesRuntime(
     var profile: CompensationProfile = CompensationProfile.OFF
         private set
     private var current: Item? = null
+    private var focus = ConsentFocus.APPROVE
     private var shownAt = 0L
     private var deadline = 0L
     private val queue = ArrayDeque<Item>()
@@ -89,6 +99,19 @@ class GlassesRuntime(
     /** Gözlükteki girdi (bileklik / dokunmatik / ekrandaki düğme) telefona aynen iletilir; karar telefonda verilir. */
     fun input(gesture: Gesture) = reply(InputMsg(gesture))
 
+    /**
+     * Yön olayı: onay kartında odak Onayla (sol/yukarı) ile Reddet (sağ/aşağı) arasında değişir.
+     * Gerçek gözlük `Back` göndermediği için ret bileklikle bu yolla yapılır (BILEKLIK_KARAR.md).
+     */
+    fun nav(dir: NavDir) {
+        if (current !is Item.Ask) return
+        focus = if (dir == NavDir.LEFT || dir == NavDir.UP) ConsentFocus.APPROVE else ConsentFocus.REJECT
+        publish(clock())
+    }
+
+    /** Seç: onay kartında odaktaki düğme; kart yoksa pinch. */
+    fun select() = input(if (current is Item.Ask && focus == ConsentFocus.REJECT) Gesture.DOUBLE_PINCH else Gesture.PINCH)
+
     private fun isCritical(i: Item) = i is Item.Info && i.msg.importance == Importance.CRITICAL
 
     private fun enqueue(item: Item, now: Long) {
@@ -105,6 +128,7 @@ class GlassesRuntime(
 
     private fun show(item: Item, now: Long) {
         current = item
+        focus = ConsentFocus.APPROVE
         shownAt = now
         deadline = now + when (item) {
             is Item.Info -> item.msg.durationMs.coerceAtLeast(1_000)
@@ -137,7 +161,7 @@ class GlassesRuntime(
             is Item.Ask -> {
                 // Bluetooth trafiğini azaltmak için geri sayım 5 sn adımlarla, son 5 sn'de her saniye güncellenir.
                 val left = ((deadline - now + 999) / 1000).toInt().coerceAtLeast(0)
-                Screen.Consent(c.msg.id, c.msg.title, c.msg.lines.take(3), if (left > 5) ((left + 4) / 5) * 5 else left)
+                Screen.Consent(c.msg.id, c.msg.title, c.msg.lines.take(3), if (left > 5) ((left + 4) / 5) * 5 else left, focus)
             }
             null -> if (detections.isNotEmpty() && !blockedLevel) Screen.Detections(detections, low) else Screen.Empty
         }

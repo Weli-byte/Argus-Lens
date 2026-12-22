@@ -111,3 +111,57 @@ class InputSourceTest {
         src.emit(Gesture.PINCH) // hata vermez
     }
 }
+
+/** Görev 2: gerçek gözlük `Back` göndermediği için ret de bileklikle (Nav + Select) yapılabilmeli. */
+class ConsentFocusTest {
+    private var t = 0L
+    private val replies = mutableListOf<Msg>()
+    private val rt = GlassesRuntime({ t }, { replies += it }, {})
+    private val ask = ConsentMsg("c1", "Not", listOf("Süt al"), 20)
+
+    @Test fun varsayilan_odak_onayla_select_pinch() {
+        rt.receive(ask)
+        assertEquals(ConsentFocus.APPROVE, (rt.screen as Screen.Consent).focus)
+        rt.select()
+        assertEquals(InputMsg(Gesture.PINCH), replies.last())
+    }
+
+    @Test fun sag_reddet_odagi_select_cift_pinch() {
+        rt.receive(ask)
+        rt.nav(NavDir.RIGHT)
+        assertEquals(ConsentFocus.REJECT, (rt.screen as Screen.Consent).focus)
+        rt.select()
+        assertEquals(InputMsg(Gesture.DOUBLE_PINCH), replies.last())
+        rt.nav(NavDir.LEFT)
+        rt.select()
+        assertEquals(InputMsg(Gesture.PINCH), replies.last())
+    }
+
+    @Test fun yeni_kart_odagi_sifirlar() {
+        rt.receive(ask)
+        rt.nav(NavDir.DOWN)
+        rt.receive(ClearMsg)
+        rt.receive(ask.copy(id = "c2"))
+        assertEquals(ConsentFocus.APPROVE, (rt.screen as Screen.Consent).focus)
+    }
+
+    @Test fun kart_yokken_nav_etkisiz_select_pinch() {
+        rt.nav(NavDir.RIGHT)
+        assertEquals(Screen.Empty, rt.screen)
+        rt.select()
+        assertEquals(InputMsg(Gesture.PINCH), replies.last())
+    }
+}
+
+class ConsentPendingTest {
+    @Test fun motor_bekleyen_onayi_bildirir() {
+        var t = 0L
+        val e = GlassEngine(FakeTransport(), S7Effects(), clock = { t })
+        assertEquals(false, e.consentPending)
+        e.requestAction(note)
+        assertEquals(true, e.consentPending)
+        t = 1_000
+        val src = FakeInputSource(); e.bindInput(src); src.emit(Gesture.DOUBLE_PINCH)
+        assertEquals(false, e.consentPending)
+    }
+}

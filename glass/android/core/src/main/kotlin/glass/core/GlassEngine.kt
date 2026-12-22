@@ -289,6 +289,9 @@ class GlassEngine(
 
     // ---------------- Gözlükten gelenler ----------------
 
+    /** Cevap bekleyen onay kartı var mı (ör. ses tuşu yalnızca o zaman yakalanır). */
+    val consentPending: Boolean get() = consent.pendingId != null
+
     /** Girdi kaynağını bağlar: gelen hareket gözlükten gelen `input` mesajıyla aynı yoldan işlenir. */
     fun bindInput(source: InputSource) = source.start { g -> onMessage(InputMsg(g)) }
 

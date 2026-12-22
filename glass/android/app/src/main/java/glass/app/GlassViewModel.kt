@@ -106,6 +106,24 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
         e.onPhoneNotice = { notice(it) }
     }
 
+    /** S7 yedek girdi: ses tuşlarıyla onay/ret (ayarda kapalı başlar). */
+    var volumeKeys by mutableStateOf(prefs.getBoolean("volumeKeys", false))
+        private set
+    private val volumeSource = VolumeKeyInputSource { engine.consentPending }.also {
+        it.enabled = volumeKeys
+        engine.bindInput(it)
+    }
+
+    fun toggleVolumeKeys(on: Boolean) {
+        volumeKeys = on
+        volumeSource.enabled = on
+        prefs.edit().putBoolean("volumeKeys", on).apply()
+    }
+
+    /** MainActivity.onKeyDown'dan çağrılır; true = tuş onay için kullanıldı. */
+    fun onVolumeKey(keyCode: Int, repeatCount: Int): Boolean =
+        volumeSource.onKeyDown(keyCode, repeatCount).also { if (it) sync() }
+
     private val lensClient = LensClient()
     private val camera = CameraCapture(app)
 

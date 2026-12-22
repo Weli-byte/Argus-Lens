@@ -65,6 +65,10 @@ class MainActivity : ComponentActivity() {
         setContent { GlassTheme { GlassApp(vm) } }
     }
 
+    /** S7: ses tuşu yedek girdisi; yalnızca onay kartı açıkken ve ayar açıkken tüketilir. */
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean =
+        vm.onVolumeKey(keyCode, event.repeatCount) || super.onKeyDown(keyCode, event)
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         handleDat(intent)
@@ -233,6 +237,15 @@ private fun SettingsTab(vm: GlassViewModel) {
         Section("Argus Lens sunucusu") {
             OutlinedTextField(lens, { lens = it }, label = { Text("Sunucu adresi (ör. http://192.168.1.20:8095)") }, modifier = Modifier.fillMaxWidth())
             Button(onClick = { vm.updateLensUrl(lens) }) { Text("Kaydet") }
+        }
+        Section("Onay girdisi") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Switch(vm.volumeKeys, { vm.toggleVolumeKeys(it) }); Spacer(Modifier.padding(4.dp)); Text("Ses tuşlarıyla onay")
+            }
+            Text(
+                "Onay kartı açıkken: ses açma = onayla, ses kısma = reddet. Kart yokken tuşlar sesi değiştirir.",
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
         Section("Telafi profili") {
             listOf(
