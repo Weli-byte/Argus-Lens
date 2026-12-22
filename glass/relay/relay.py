@@ -12,6 +12,10 @@ Akış:
 
 Relay mesaj içeriğini yorumlamaz, kare/ses saklamaz, mesajları günlüğe yazmaz.
 
+S7: gözlük (simülatörün web kamerası) `frame` mesajıyla kamera karesini telefona gönderir — gerçek gözlükte
+DAT kamera akışının taklidi. Kare yalnızca gözlükten telefona gider, `MAX_FRAME_BYTES` ve oda başına
+saniyede `MAX_FRAMES_PER_S` sınırını aşan kare düşürülür (yalnızca sayaç artar, içerik hiçbir yere yazılmaz).
+
 Çalıştırma:  python -m uvicorn relay:app --host 0.0.0.0 --port 8765
 """
 from __future__ import annotations
@@ -19,6 +23,8 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
+from collections import deque
 from dataclasses import dataclass, field
 
 from pathlib import Path
@@ -29,6 +35,9 @@ from fastapi.staticfiles import StaticFiles
 ROOM_RE = re.compile(r"^[A-Z0-9]{4,8}$")
 STATE_TYPES = ("driving", "compensation", "scene")
 MAX_MESSAGE_BYTES = 64 * 1024
+MAX_FRAME_BYTES = 256 * 1024
+MAX_FRAMES_PER_S = 2
+clock = time.monotonic  # testlerde değiştirilir
 
 CLOSE_BAD_REQUEST = 4400
 CLOSE_UNKNOWN_ROOM = 4404
@@ -40,6 +49,17 @@ class Room:
     phone: WebSocket | None = None
     glasses: WebSocket | None = None
     state: dict[str, str] = field(default_factory=dict)
+    frame_times: deque = field(default_factory=deque)
+    frames_dropped: int = 0
+
+    def frame_allowed(self) -> bool:
+        now = clock()
+        while self.frame_times and now - self.frame_times[0] >= 1.0:
+            self.frame_times.popleft()
+        if len(self.frame_times) >= MAX_FRAMES_PER_S:
+            return False
+        self.frame_times.append(now)
+        return True
 
     def peer_of(self, role: str) -> WebSocket | None:
         return self.glasses if role == "phone" else self.phone
@@ -97,12 +117,23 @@ async def ws_endpoint(ws: WebSocket, room: str = "", role: str = "") -> None:
     try:
         while True:
             text = await ws.receive_text()
-            if len(text.encode("utf-8")) > MAX_MESSAGE_BYTES:
+            size = len(text.encode("utf-8"))
+            if size > MAX_FRAME_BYTES:
+                if role == "glasses":
+                    r.frames_dropped += 1  # büyük mesaj yalnızca kare olabilir; içerik okunmadan düşer
                 continue
             try:
                 msg = json.loads(text)
                 msg_type = msg.get("type")
             except (ValueError, AttributeError):
+                continue
+            if msg_type == "frame":
+                if role != "glasses":
+                    continue
+                if not r.frame_allowed():
+                    r.frames_dropped += 1
+                    continue
+            elif size > MAX_MESSAGE_BYTES:
                 continue
             if role == "phone" and msg_type in STATE_TYPES:
                 # Sahne zemini (simülasyonda fotoğraf) saklanmaz; yalnızca adı tutulur.

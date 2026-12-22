@@ -104,6 +104,13 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
 
     private val engine: GlassEngine = GlassEngine(link, platform, audit = auditLog, lensStore = RoomLensStore(app)).also { e ->
         e.onPhoneNotice = { notice(it) }
+        // S7: gözlük kamerası karesi (simülatörde web kamerası) -> Argus Lens. Meşgulken gelen kare atlanır.
+        e.onFrame = { f ->
+            if (!visionBusy) {
+                visionBusy = true
+                sendFrame(runCatching { android.util.Base64.decode(f.jpegB64, android.util.Base64.DEFAULT) }.getOrNull())
+            }
+        }
     }
 
     /** S7 yedek girdi: ses tuşlarıyla onay/ret (ayarda kapalı başlar). */

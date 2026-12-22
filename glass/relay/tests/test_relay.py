@@ -91,3 +91,75 @@ def test_scene_image_not_cached(client):
             p.send_text(json.dumps({"type": "scene", "name": "mutfak", "image": "data:image/jpeg;base64,AAAA"}))
             assert recv(g)["image"].startswith("data:")  # canlı iletilir
             assert "image" not in relay.rooms["SCENE1"].state["scene"]
+
+
+# ---------------- S7: gözlük kamerası karesi (frame) ----------------
+
+def _frame(nbytes: int = 1000, ts: int = 1) -> str:
+    return json.dumps({"type": "frame", "jpeg_b64": "A" * nbytes, "w": 640, "h": 480, "ts": ts})
+
+
+from contextlib import contextmanager
+
+
+@contextmanager
+def _pair(client, code):
+    with client.websocket_connect(f"/ws?room={code}&role=glasses") as g:
+        recv(g)
+        with client.websocket_connect(f"/ws?room={code}&role=phone") as p:
+            recv(p)
+            recv(g)  # peer_joined
+            yield g, p
+
+
+def test_frame_telefona_iletilir(client, monkeypatch):
+    monkeypatch.setattr(relay, "clock", lambda: 100.0)
+    with _pair(client, "FRM001") as (g, p):
+        g.send_text(_frame(200_000))  # 64 KB sınırından büyük ama kare sınırı (256 KB) içinde
+        m = recv(p)
+        assert m["type"] == "frame" and len(m["jpeg_b64"]) == 200_000
+
+
+def test_buyuk_frame_dusurulur(client, monkeypatch):
+    monkeypatch.setattr(relay, "clock", lambda: 100.0)
+    with _pair(client, "FRM002") as (g, p):
+        g.send_text(_frame(relay.MAX_FRAME_BYTES + 10))
+        g.send_text(json.dumps({"type": "input", "gesture": "pinch"}))
+        assert recv(p)["type"] == "input"  # büyük kare iletilmedi, sıradaki mesaj geldi
+        assert relay.rooms["FRM002"].frames_dropped == 1
+
+
+def test_hizli_frame_dusurulur(client, monkeypatch):
+    t = {"now": 100.0}
+    monkeypatch.setattr(relay, "clock", lambda: t["now"])
+    with _pair(client, "FRM003") as (g, p):
+        for i in range(3):  # aynı saniyede 3 kare: ilk 2 geçer
+            g.send_text(_frame(ts=i))
+        g.send_text(json.dumps({"type": "input", "gesture": "pinch"}))  # işaret: 3. kare işlendi
+        got = [recv(p).get("ts", "input") for _ in range(3)]
+        assert got == [0, 1, "input"]
+        t["now"] = 101.5
+        g.send_text(_frame(ts=9))
+        assert recv(p)["ts"] == 9
+        assert relay.rooms["FRM003"].frames_dropped == 1
+
+
+def test_telefondan_frame_gozluge_gitmez(client, monkeypatch):
+    monkeypatch.setattr(relay, "clock", lambda: 100.0)
+    with _pair(client, "FRM004") as (g, p):
+        p.send_text(_frame())
+        p.send_text(json.dumps({"type": "card", "title": "x", "lines": []}))
+        assert recv(g)["type"] == "card"
+
+
+def test_frame_diske_ve_gunluge_yazilmaz(client, monkeypatch, caplog):
+    import logging
+    monkeypatch.setattr(relay, "clock", lambda: 100.0)
+    caplog.set_level(logging.DEBUG)
+    before = set(Path(relay.__file__).resolve().parent.rglob("*"))
+    with _pair(client, "FRM005") as (g, p):
+        g.send_text(json.dumps({"type": "frame", "jpeg_b64": "GIZLIKARE" * 100, "w": 1, "h": 1, "ts": 1}))
+        recv(p)
+    after = set(Path(relay.__file__).resolve().parent.rglob("*"))
+    assert {x for x in after - before if "__pycache__" not in str(x) and ".pytest_cache" not in str(x)} == set()
+    assert "GIZLIKARE" not in caplog.text

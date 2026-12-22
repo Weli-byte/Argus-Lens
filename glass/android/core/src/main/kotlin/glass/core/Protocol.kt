@@ -72,6 +72,20 @@ data class ShownMsg(val ms: Long) : Msg()
 @Serializable @SerialName("input")
 data class InputMsg(val gesture: Gesture) : Msg()
 
+/**
+ * S7: gözlük kamerası karesi (gözlük -> telefon). Simülatörde web kamerası, gerçekte DAT kamera akışı.
+ * Yalnızca bellekte yaşar; telefon Lens sunucusuna iletir, diske/günlüğe yazılmaz.
+ */
+@Serializable @SerialName("frame")
+data class FrameMsg(
+    @SerialName("jpeg_b64") val jpegB64: String,
+    val w: Int,
+    val h: Int,
+    val ts: Long,
+) : Msg() {
+    override fun toString() = "FrameMsg(${w}x$h, ts=$ts)" // içerik günlüğe düşmesin
+}
+
 @Serializable @SerialName("event")
 data class EventMsg(val name: String, val id: String? = null, val decision: String? = null) : Msg()
 

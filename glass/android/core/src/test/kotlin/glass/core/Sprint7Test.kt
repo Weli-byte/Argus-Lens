@@ -165,3 +165,22 @@ class ConsentPendingTest {
         assertEquals(false, e.consentPending)
     }
 }
+
+/** Görev 3: gözlük kamerası karesi (simülatörde web kamerası; gerçekte DAT kamera akışı). */
+class FrameMsgTest {
+    @Test fun frame_mesaji_cozulur() {
+        val m = Protocol.decode("""{"type":"frame","jpeg_b64":"QUJD","w":640,"h":480,"ts":5}""")
+        assertEquals(FrameMsg("QUJD", 640, 480, 5), m)
+    }
+
+    @Test fun motor_kareyi_iletir_kaydetmez() {
+        val tr = FakeTransport()
+        val e = GlassEngine(tr, S7Effects(), clock = { 0L })
+        val got = mutableListOf<FrameMsg>()
+        e.onFrame = { got += it }
+        tr.receive(FrameMsg("QUJD", 640, 480, 5))
+        assertEquals(1, got.size)
+        assertTrue(e.audit.all().isEmpty(), "kare denetim kaydına bile yazılmaz")
+        assertTrue(tr.sent.isEmpty())
+    }
+}

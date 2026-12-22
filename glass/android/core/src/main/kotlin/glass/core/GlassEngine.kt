@@ -289,6 +289,9 @@ class GlassEngine(
 
     // ---------------- Gözlükten gelenler ----------------
 
+    /** Gözlük kamerasından gelen kare (S7). Uygulama Lens sunucusuna iletir; motor saklamaz. */
+    var onFrame: ((FrameMsg) -> Unit)? = null
+
     /** Cevap bekleyen onay kartı var mı (ör. ses tuşu yalnızca o zaman yakalanır). */
     val consentPending: Boolean get() = consent.pendingId != null
 
@@ -307,6 +310,7 @@ class GlassEngine(
             }
             is ShownMsg -> audit.add(AuditEntry(now(), AuditKind.SHOWN, "ekran açık", "${m.ms} ms", value = m.ms))
             is InputMsg -> consent.onInput(m.gesture, now())?.let(::handleConsent)
+            is FrameMsg -> onFrame?.invoke(m)
             is BlockedMsg -> audit.add(AuditEntry(now(), AuditKind.BLOCKED, m.what, "blocked", "gözlük"))
             // Relay: gözlük ayrıldı => bekleyen onay reddedilir (bağlantı kopması = ret).
             is EventMsg -> if (m.name == "peer_left" && m.decision == "glasses") onDisconnected()
