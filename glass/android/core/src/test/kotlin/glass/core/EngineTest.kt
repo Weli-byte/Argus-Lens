@@ -135,7 +135,8 @@ class EngineTest {
         val (e, tr, runs) = setup()
         val msg = e.requestAction(Action.Note("süt al"))
         assertIs<ConsentMsg>(msg)
-        clock.t += 600 // S7: kartın ilk 600 ms'indeki pinch yok sayılır
+        tr.receive(EventMsg("consent_shown", id = msg.id)) // S7: gözlük kartı gösterdi
+        clock.t += 600 // S7: göründükten sonraki ilk 600 ms'deki pinch yok sayılır
         tr.receive(InputMsg(Gesture.PINCH))
         assertEquals(1, runs.size)
         assertTrue(tr.sent.last() is ClearMsg)

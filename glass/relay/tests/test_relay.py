@@ -163,3 +163,15 @@ def test_frame_diske_ve_gunluge_yazilmaz(client, monkeypatch, caplog):
     after = set(Path(relay.__file__).resolve().parent.rglob("*"))
     assert {x for x in after - before if "__pycache__" not in str(x) and ".pytest_cache" not in str(x)} == set()
     assert "GIZLIKARE" not in caplog.text
+
+
+def test_buyuk_kare_olmayan_mesaj_dusurulur(client, monkeypatch):
+    """64 KB'tan büyük ve kare olmayan mesaj (her iki yönde) iletilmez."""
+    monkeypatch.setattr(relay, "clock", lambda: 100.0)
+    with _pair(client, "BIG001") as (g, p):
+        p.send_text(json.dumps({"type": "card", "title": "x" * 100_000, "lines": []}))
+        g.send_text(json.dumps({"type": "input", "gesture": "x" * 100_000}))
+        p.send_text(json.dumps({"type": "card", "title": "küçük", "lines": []}))
+        g.send_text(json.dumps({"type": "input", "gesture": "pinch"}))
+        assert recv(g)["title"] == "küçük"
+        assert recv(p)["gesture"] == "pinch"

@@ -122,6 +122,9 @@ async def ws_endpoint(ws: WebSocket, room: str = "", role: str = "") -> None:
                 if role == "glasses":
                     r.frames_dropped += 1  # büyük mesaj yalnızca kare olabilir; içerik okunmadan düşer
                 continue
+            # 64 KB'tan büyükse yalnızca kare olabilir: ayrıştırmadan önce ucuz ön eleme
+            if size > MAX_MESSAGE_BYTES and not (role == "glasses" and text.lstrip().startswith(('{"type":"frame"', '{"type": "frame"'))):
+                continue
             try:
                 msg = json.loads(text)
                 msg_type = msg.get("type")

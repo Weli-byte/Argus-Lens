@@ -128,6 +128,8 @@ class GlassesRuntime(
 
     private fun show(item: Item, now: Long) {
         current = item
+        // Onay kartı ekranda: telefona bildir (600 ms koruması bu andan başlar; görünmeyen kart onaylanamaz).
+        if (item is Item.Ask) reply(EventMsg("consent_shown", id = item.msg.id))
         focus = ConsentFocus.APPROVE
         shownAt = now
         deadline = now + when (item) {

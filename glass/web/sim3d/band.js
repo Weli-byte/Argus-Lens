@@ -6,7 +6,7 @@
 //   P basılı + tekerlek : pinch + bilek çevirme -> ses seviyesi (yalnızca yerel)
 // Basılı tutulan tuşun tekrarları (e.repeat) yok sayılır: bir basış = bir hareket.
 
-export function bindBand({ input, state, onGesture, onWake, onVolume, onNote, clickTarget, clickEnabled }) {
+export function bindBand({ input, state, onGesture, onWake, onVolume, onNote, clickTarget, clickEnabled, screenOff = () => false }) {
   let focus = "yes";
   let lastCard = null;
   let pinchHeld = false;
@@ -17,6 +17,8 @@ export function bindBand({ input, state, onGesture, onWake, onVolume, onNote, cl
 
   function select() {
     onGesture("pinch");
+    // Ekran kapalıyken kullanıcı kartı görmüyor: seç hareketi onay olarak gönderilmez
+    if (screenOff()) { onNote("Ekran kapalı: önce W ile açın."); return; }
     input(isConsent() && focus === "no" ? "double_pinch" : "pinch");
   }
 
@@ -44,6 +46,9 @@ export function bindBand({ input, state, onGesture, onWake, onVolume, onNote, cl
     else if (k === "w") { onGesture("wake"); onWake(); }
   });
   document.addEventListener("keyup", (e) => { if (e.key.toLowerCase() === "p") pinchHeld = false; });
+  // Tuş bırakılırken pencere odakta değilse keyup kaçar: odak kaybında pinch tutma sıfırlanır
+  window.addEventListener("blur", () => { pinchHeld = false; });
+  document.addEventListener("visibilitychange", () => { pinchHeld = false; });
 
   window.addEventListener("wheel", (e) => {
     if (!pinchHeld) return;

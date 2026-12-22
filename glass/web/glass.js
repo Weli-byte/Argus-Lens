@@ -193,6 +193,8 @@ function showCard(item) {
   if (actions) actions.hidden = !(WEBAPP && item.kind === "consent");
   if (WEBAPP && item.kind === "consent") $("act-yes").focus();
   if (item.kind === "consent") {
+    // Telefona "kart göründü": 600 ms kazara pinch koruması bu andan başlar; görünmeyen kart onaylanamaz.
+    send({ type: "event", name: "consent_shown", id: msg.id });
     let left = msg.timeoutS || 20;
     const tick = () => {
       $("card-countdown").textContent = WEBAPP ? `${left} sn` : SIM3D ? `${left} sn` : `${left} sn · pinch = onay · çift pinch = ret`;

@@ -108,7 +108,7 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
         e.onFrame = { f ->
             if (!visionBusy) {
                 visionBusy = true
-                sendFrame(runCatching { android.util.Base64.decode(f.jpegB64, android.util.Base64.DEFAULT) }.getOrNull())
+                sendFrame(runCatching { android.util.Base64.decode(f.jpegB64, android.util.Base64.DEFAULT) }.getOrNull(), stream = true)
             }
         }
     }
@@ -157,7 +157,11 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
         sendFrame(raw?.let { FrameCodec.toJpeg720(it) })
     }
 
-    private fun sendFrame(jpeg: ByteArray?) {
+    /**
+     * `stream = true`: gözlük kamerası akışından gelen kare (saniyede ~1). Lens'e ulaşılamazsa her kare için gözlükte
+     * hata kartı çıkmaz (dikkat bütçesini ve onay kartlarını tıkamasın); yalnızca telefondaki durum yazısı güncellenir.
+     */
+    private fun sendFrame(jpeg: ByteArray?, stream: Boolean = false) {
         if (lensUrl.isBlank()) {
             visionBusy = false
             visionStatus = "Ayarlar'da Argus Lens sunucu adresini yazın."
@@ -166,6 +170,7 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
         if (jpeg == null) {
             visionBusy = false
             visionStatus = LensText.FAILED
+            if (stream) return
             engine.onLensResponse(null)
             sync()
             return
@@ -174,6 +179,11 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
         val t0 = android.os.SystemClock.elapsedRealtime()
         lensClient.describe(lensUrl, jpeg) { body ->
             // Kare bu noktadan sonra hiçbir yerde tutulmaz (yalnızca bu kapanışta yaşadı).
+            if (stream && body == null) {
+                visionStatus = LensText.FAILED
+                visionBusy = false
+                return@describe
+            }
             val shown = engine.onLensResponse(body)
             val ms = android.os.SystemClock.elapsedRealtime() - t0
             visionStatus = if (shown == null) LensText.FAILED else "$shown nesne · $ms ms"

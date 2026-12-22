@@ -108,7 +108,8 @@ class PlanFlowTest {
         assertEquals(listOf("Kime: ayse@uni.edu", "Konu: Proje planı", "Ek: plan.pdf (elle ekle)"), card.lines)
         assertEquals(20, card.timeoutS)
         assertTrue(fx.done.isEmpty()) // kart çıktı ama eylem yok
-        t += 600 // S7: kartın ilk 600 ms'indeki pinch yok sayılır
+        tr.receive(EventMsg("consent_shown", id = card.id)) // S7: gözlük kartı gösterdi
+        t += 600 // S7: göründükten sonraki ilk 600 ms'deki pinch yok sayılır
         tr.receive(InputMsg(Gesture.PINCH))
         assertEquals(1, fx.done.size)
         val audit = e.audit.all().last()

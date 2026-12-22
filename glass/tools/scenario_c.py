@@ -33,6 +33,8 @@ async def glasses(relay: str, room: str, gestures: list, log: list) -> None:
             m = json.loads(raw)
             if m.get("type") == "consent":
                 log.append(("kart", m["title"], m["lines"]))
+                # S7: gerçek gözlük gibi "kart göründü" bildirir (telefondaki 600 ms koruması buradan başlar)
+                await ws.send(json.dumps({"type": "event", "name": "consent_shown", "id": m.get("id")}))
                 g = gestures.pop(0) if gestures else None
                 if g:
                     await asyncio.sleep(1.0)

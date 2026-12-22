@@ -313,7 +313,10 @@ class GlassEngine(
             is FrameMsg -> onFrame?.invoke(m)
             is BlockedMsg -> audit.add(AuditEntry(now(), AuditKind.BLOCKED, m.what, "blocked", "gözlük"))
             // Relay: gözlük ayrıldı => bekleyen onay reddedilir (bağlantı kopması = ret).
-            is EventMsg -> if (m.name == "peer_left" && m.decision == "glasses") onDisconnected()
+            is EventMsg -> when {
+                m.name == "peer_left" && m.decision == "glasses" -> onDisconnected()
+                m.name == "consent_shown" && m.id != null -> consent.onShown(m.id, now())
+            }
             else -> {}
         }
     }

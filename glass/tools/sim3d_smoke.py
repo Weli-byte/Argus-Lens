@@ -172,6 +172,7 @@ def test_tus_tekrari_tek_pinch(pw, relay):
 
 def test_kamera_izni_yok_oda_moduna_gecer(pw, relay):
     b, page, phone = open_sim(pw, relay, "SMK006", camera=False)
+    page.wait_for_function("window.glassSim3d.cameraDone", timeout=20_000)
     assert page.evaluate("document.body.dataset.bg") == "oda"
     assert page.locator("#sim-note").is_visible()
     assert "Kamera izni yok" in page.locator("#sim-note").inner_text()
@@ -181,6 +182,7 @@ def test_kamera_izni_yok_oda_moduna_gecer(pw, relay):
 
 def test_webgl_yok_2d_baglanti(pw, relay):
     b, page, phone = open_sim(pw, relay, "SMK007", args=["--disable-webgl", "--disable-3d-apis"])
+    page.wait_for_function("window.glassSim3d.sceneDone", timeout=30_000)
     assert page.locator("#sim-note a[href='index.html']").count() == 1
     assert page.locator("#view-dis").is_disabled()
     phone.close(); b.close()
@@ -188,6 +190,7 @@ def test_webgl_yok_2d_baglanti(pw, relay):
 
 def test_sekme_gizliyken_kare_gitmez(pw, relay):
     b, page, phone = open_sim(pw, relay, "SMK008")
+    page.wait_for_function("window.glassSim3d.cameraDone", timeout=20_000)
     assert page.evaluate("document.body.dataset.bg") == "kamera"
     page.click("#share-cam")
     assert wait_for(lambda: len(phone.of("frame")) >= 2, timeout=6)
@@ -207,6 +210,7 @@ def test_sekme_gizliyken_kare_gitmez(pw, relay):
 def test_gorunumler_ve_ekran_goruntusu(pw, relay):
     IMG.mkdir(parents=True, exist_ok=True)
     b, page, phone = open_sim(pw, relay, "SMK009")
+    page.wait_for_function("window.glassSim3d.sceneDone", timeout=90_000)
     if not page.evaluate("window.glassSim3d.scene"):
         phone.close(); b.close()
         pytest.skip("WebGL/3D sahne yok (GPU'suz ortam)")
@@ -230,6 +234,7 @@ def test_gorunumler_ve_ekran_goruntusu(pw, relay):
 
 def test_fps_30_uzeri(pw, relay):
     b, page, phone = open_sim(pw, relay, "SMK010")
+    page.wait_for_function("window.glassSim3d.sceneDone", timeout=90_000)
     if not page.evaluate("window.glassSim3d.scene"):
         phone.close(); b.close()
         pytest.skip("WebGL/3D sahne yok (GPU'suz ortam)")
@@ -245,3 +250,45 @@ def test_fps_30_uzeri(pw, relay):
     if soft and fps < 30:
         pytest.skip(f"GPU yok (yazılım çizimi {renderer}); fps={fps:.1f}")
     assert fps >= 30, f"fps={fps:.1f} ({renderer})"
+
+
+def test_kamera_istemi_yanitsiz_sayfa_donmaz(pw, relay):
+    """İzin istemi yanıtsız kalsa da bileklik hemen çalışır (getUserMedia hiç dönmüyor)."""
+    browser = pw.chromium.launch(args=GPU)
+    page = browser.new_context(viewport={"width": 1600, "height": 900}).new_page()
+    page.add_init_script("navigator.mediaDevices.getUserMedia = () => new Promise(() => {});")
+    page.goto(f"{relay}/sim3d.html?room=SMK011")
+    page.wait_for_function("window.glassSim3d && window.glassSim3d.ready", timeout=10_000)
+    phone = Phone(relay, "SMK011")
+    time.sleep(0.4)
+    page.keyboard.press("p")
+    assert wait_for(lambda: phone.of("input"))
+    page.wait_for_function("window.glassSim3d.cameraDone", timeout=15_000)
+    assert page.evaluate("document.body.dataset.bg") == "oda"
+    phone.close(); browser.close()
+
+
+def test_panel_pinch_dugmesi_odaga_uyar(pw, relay):
+    b, page, phone = open_sim(pw, relay, "SMK012")
+    consent(phone)
+    page.wait_for_selector("#card.consent:not([hidden])")
+    assert wait_for(lambda: any(m.get("name") == "consent_shown" for m in phone.of("event")))
+    page.keyboard.press("ArrowRight")
+    page.click("#btn-pinch")
+    assert wait_for(lambda: phone.of("input"))
+    assert phone.of("input")[-1]["gesture"] == "double_pinch"
+    phone.close(); b.close()
+
+
+def test_ekran_kapaliyken_secim_gitmez(pw, relay):
+    b, page, phone = open_sim(pw, relay, "SMK013")
+    consent(phone)
+    page.wait_for_selector("#card.consent:not([hidden])")
+    page.keyboard.press("w")
+    page.keyboard.press("p")
+    time.sleep(0.6)
+    assert phone.of("input") == []
+    page.keyboard.press("w")
+    page.keyboard.press("p")
+    assert wait_for(lambda: phone.of("input"))
+    phone.close(); b.close()

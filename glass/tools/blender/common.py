@@ -282,7 +282,9 @@ def hdri(name="studio_small_09_2k.hdr", strength=1.0):
     path = HDRI_DIR / name
     if not path.exists():
         url = f"https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/{name}"
-        urllib.request.urlretrieve(url, path)
+        tmp = path.with_suffix(".part")  # yarıda kalan indirme bozuk dosya bırakmasın
+        urllib.request.urlretrieve(url, tmp)
+        tmp.replace(path)
     w = bpy.data.worlds.new("Dünya")
     bpy.context.scene.world = w
     w.use_nodes = True

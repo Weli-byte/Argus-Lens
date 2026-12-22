@@ -86,7 +86,7 @@ async def run(relay: str, room: str, senaryo: str, lens: str | None = None) -> N
                 if det is not None:
                     await send(det)
                 else:
-                    print("Lens sunucusuna ulaşılamadı")
+                    print("Lens isteği başarısız (sunucu kapalı ya da yanıt bozuk)")
             finally:
                 busy = False
 
@@ -96,6 +96,8 @@ async def run(relay: str, room: str, senaryo: str, lens: str | None = None) -> N
                 try:
                     msg = json.loads(raw)
                 except ValueError:
+                    continue
+                if not isinstance(msg, dict):
                     continue
                 if msg.get("type") == "frame":
                     # Kare içeriği ekrana yazılmaz; meşgulken gelen kare atlanır (en fazla 1 istek).

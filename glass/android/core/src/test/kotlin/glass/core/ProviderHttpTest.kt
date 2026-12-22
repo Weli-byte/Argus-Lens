@@ -225,7 +225,8 @@ class ListeningModeTest {
         val card = e.requestListeningMode()!!
         assertEquals("Yapay zekâ yardımcı açık", card.title)
         assertFalse(e.micAllowed(MicPurpose.AMBIENT)) // kart gösterildi ama onay yok
-        t += 600 // S7: kartın ilk 600 ms'indeki pinch yok sayılır
+        tr.receive(EventMsg("consent_shown", id = card.id)) // S7: gözlük kartı gösterdi
+        t += 600 // S7: göründükten sonraki ilk 600 ms'deki pinch yok sayılır
         tr.receive(InputMsg(Gesture.PINCH))
         assertTrue(e.micAllowed(MicPurpose.AMBIENT))
         e.stopListeningMode()

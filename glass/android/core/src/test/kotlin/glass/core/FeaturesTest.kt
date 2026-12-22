@@ -21,6 +21,7 @@ class ConsentTest {
         val msg = cm.request(mail, DrivingLevel.L0, 0)!!
         assertEquals(listOf("Kime: hoca@uni.edu", "Konu: Plan", "Ek: plan.pdf (elle ekle)"), msg.lines)
         assertEquals(20, msg.timeoutS)
+        cm.onShown(msg.id, 0) // S7: gözlük kartı gösterdi
         assertEquals(ConsentDecision.APPROVED, cm.onInput(Gesture.PINCH, 1_000)!!.decision)
         assertNull(cm.onInput(Gesture.PINCH, 1_500)) // aynı id ikinci kez onaylanamaz
         assertEquals(1, r.executed.size)

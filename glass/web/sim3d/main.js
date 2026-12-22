@@ -24,37 +24,15 @@ function setBg(bg) {
   document.body.dataset.bg = bg;
 }
 
+function withTimeout(promise, ms, fallback) {
+  return Promise.race([promise, new Promise((r) => setTimeout(() => r(fallback), ms))]);
+}
+
 async function init() {
   layoutHud(stage);
   new ResizeObserver(() => layoutHud(stage)).observe(stage);
-
   const video = $("cam");
-  const bg = await startCamera(video);
-  setBg(bg);
-  if (bg === "oda") {
-    const n = $("sim-note");
-    n.textContent = "Kamera izni yok ya da kamera bulunamadı; dünya yerine 3D oda gösteriliyor.";
-    n.hidden = false;
-    $("share-cam").disabled = true;
-  }
-
   let scene = null;
-  if (webglAvailable()) {
-    try {
-      scene = await createScene($("three-host"), $("display"), $("eye-overlay"));
-      scene.setBackground(bg);
-    } catch (e) {
-      console.error(e);
-      note("3D modeller yüklenemedi; göz görünümü kullanılabilir.");
-    }
-  } else {
-    status3d.webgl = false;
-    const n = $("sim-note");
-    n.innerHTML = 'Bu tarayıcıda WebGL yok; 3D görünüm açılamıyor. <a href="index.html">2B simülasyonu açın</a>.';
-    n.hidden = false;
-    $("view-dis").disabled = true;
-    if (bg === "oda") setBg("yok");
-  }
 
   // Görünüm düğmeleri
   function setView(v) {
@@ -68,8 +46,8 @@ async function init() {
   }
   $("view-goz").onclick = () => setView("goz");
   $("view-dis").onclick = () => setView("dis");
+  $("view-dis").disabled = true; // 3D sahne yüklenince açılır
 
-  // Renk
   for (const r of document.querySelectorAll('input[name="renk"]')) {
     r.onchange = () => scene && scene.setColor(r.value);
   }
@@ -92,8 +70,8 @@ async function init() {
     }
   };
 
-  // Bileklik
-  bindBand({
+  // Bileklik: kamera ve 3D sahneyi beklemeden hemen çalışır
+  const band = bindBand({
     input: sim.input,
     state: sim.state,
     onGesture: () => scene && scene.pulseBand(),
@@ -102,11 +80,43 @@ async function init() {
     onNote: (t) => note(t, 9000),
     clickTarget: stage,
     clickEnabled: () => status3d.view === "goz",
+    screenOff: () => document.body.classList.contains("screen-off"),
   });
-
-  status3d.scene = !!scene;
-  setInterval(() => { status3d.fps = scene ? scene.fps() : 0; }, 500);
+  // Paneldeki düğmeler de bileklikle aynı yoldan (odak kuralı geçerli)
+  $("btn-pinch").onclick = () => band.select();
+  $("btn-double").onclick = () => band.back();
   status3d.ready = true;
+
+  // Kamera: izin istemi yanıtsız kalırsa 8 sn sonra 3D odaya geç (sayfa donmaz)
+  setBg("bekleniyor");
+  const bg = await withTimeout(startCamera(video), 8000, "oda");
+  setBg(bg);
+  if (bg === "oda") {
+    const n = $("sim-note");
+    n.textContent = "Kamera izni yok ya da kamera bulunamadı; dünya yerine 3D oda gösteriliyor.";
+    n.hidden = false;
+    $("share-cam").disabled = true;
+  }
+  status3d.cameraDone = true;
+
+  if (webglAvailable()) {
+    try {
+      scene = await createScene($("three-host"), $("display"), $("eye-overlay"));
+      scene.setBackground(bg);
+      $("view-dis").disabled = false;
+    } catch (e) {
+      console.error(e);
+      note("3D modeller yüklenemedi; göz görünümü kullanılabilir.");
+    }
+  } else {
+    status3d.webgl = false;
+    const n = $("sim-note");
+    n.innerHTML = 'Bu tarayıcıda WebGL yok; 3D görünüm açılamıyor. <a href="index.html">2B simülasyonu açın</a>.';
+    n.hidden = false;
+  }
+  status3d.scene = !!scene;
+  status3d.sceneDone = true;
+  setInterval(() => { status3d.fps = scene ? scene.fps() : 0; }, 500);
 }
 
 init();

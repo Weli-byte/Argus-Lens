@@ -140,7 +140,8 @@ class ConsentManager(
     private val cfg: GlassConfig = GlassConfig(),
 ) {
     private val executor = ActionExecutor(platform)
-    private data class Pending(val id: String, val action: Action, val deadlineMs: Long, val shownAtMs: Long = 0)
+    /** `shownAtMs`: gözlük kartı gösterdiğini bildirdiği an (null = henüz görünmedi). */
+    private data class Pending(val id: String, val action: Action, val deadlineMs: Long, val shownAtMs: Long? = null)
 
     private var pending: Pending? = null
     private val finished = mutableSetOf<String>()
@@ -155,7 +156,7 @@ class ConsentManager(
             return null
         }
         pending?.let { finish(it, ConsentDecision.REJECTED, ConsentHow.SUPERSEDED, nowMs) }
-        pending = Pending(id, action, nowMs + cfg.consentTimeoutS * 1000L, shownAtMs = nowMs)
+        pending = Pending(id, action, nowMs + cfg.consentTimeoutS * 1000L)
         val card = action.toCard()
         return ConsentMsg(id, card.title, card.lines, cfg.consentTimeoutS)
     }
@@ -164,11 +165,18 @@ class ConsentManager(
         tick(nowMs)?.let { return it }
         val p = pending ?: return null
         return when (gesture) {
-            // Kazara pinch koruması: kartın ilk `consentPinchGuardMs`'inde gelen pinch yok sayılır (kart açık kalır).
-            Gesture.PINCH -> if (nowMs - p.shownAtMs < cfg.consentPinchGuardMs) null
+            // Kazara pinch koruması: kart gözlükte görünmeden ya da göründükten sonraki ilk `consentPinchGuardMs`
+            // içinde gelen pinch yok sayılır (kart açık kalır). Görülmemiş bir eylem asla onaylanmaz.
+            Gesture.PINCH -> if (p.shownAtMs == null || nowMs - p.shownAtMs < cfg.consentPinchGuardMs) null
                 else finish(p, ConsentDecision.APPROVED, ConsentHow.PINCH, nowMs)
             Gesture.DOUBLE_PINCH -> finish(p, ConsentDecision.REJECTED, ConsentHow.DOUBLE_PINCH, nowMs)
         }
+    }
+
+    /** Gözlük onay kartını gösterdi (`consent_shown`). Yalnızca bekleyen kartın kimliği sayılır; ilk bildirim geçerlidir. */
+    fun onShown(id: String, nowMs: Long) {
+        val p = pending ?: return
+        if (p.id == id && p.shownAtMs == null) pending = p.copy(shownAtMs = nowMs)
     }
 
     fun tick(nowMs: Long): ConsentOutcome? {
