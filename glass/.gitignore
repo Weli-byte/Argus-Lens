@@ -10,3 +10,6 @@ build/
 .venv/
 __pycache__/
 .pytest_cache/
+
+# Three.js yerel kopyası (S7): build/ kuralından hariç
+!web/vendor/three/build/
