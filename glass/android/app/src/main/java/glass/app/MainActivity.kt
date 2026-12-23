@@ -31,7 +31,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -253,9 +252,7 @@ private fun SettingsTab(vm: GlassViewModel) {
                 CompensationProfile.TUNNEL to "Tünel görüş (kenardakiler sesle)",
                 CompensationProfile.LOWCONTRAST to "Düşük kontrast (büyük yazı, kalın çerçeve)",
             ).forEach { (p, label) ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(vm.profile == p, { vm.setCompensation(p) }); Text(label)
-                }
+                RadioRow(vm.profile == p, label) { vm.setCompensation(p) }
             }
             Text(
                 "Telafi modu bir erişilebilirlik yardımıdır; tıbbi tedavi ya da tanı değildir.",
@@ -276,8 +273,8 @@ private fun SettingsTab(vm: GlassViewModel) {
 private fun ContextControls(vm: GlassViewModel) {
     val askPerms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { vm.sensorPermissionsChanged() }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        RadioButton(vm.sensorMode == "otomatik", { vm.changeSensorMode("otomatik") }); Text("Otomatik (sensörler)")
-        RadioButton(vm.sensorMode == "elle", { vm.changeSensorMode("elle") }); Text("Elle")
+        RadioRow(vm.sensorMode == "otomatik", "Otomatik (sensörler)") { vm.changeSensorMode("otomatik") }
+        RadioRow(vm.sensorMode == "elle", "Elle") { vm.changeSensorMode("elle") }
     }
     if (vm.sensorMode == "otomatik") {
         OutlinedButton(onClick = { askPerms.launch(AndroidSensors.PERMISSIONS) }) { Text("Sensör izinlerini ver") }

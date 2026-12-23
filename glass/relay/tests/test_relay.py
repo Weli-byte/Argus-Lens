@@ -80,7 +80,7 @@ def test_room_removed_when_empty(client):
         recv(g)
         assert "TEMP99" in relay.rooms
     assert "TEMP99" not in relay.rooms
-    assert client.get("/health").json() == {"ok": True, "rooms": 0}
+    assert client.get("/health").json()["rooms"] == 0
 
 
 def test_scene_image_not_cached(client):
@@ -175,3 +175,16 @@ def test_buyuk_kare_olmayan_mesaj_dusurulur(client, monkeypatch):
         g.send_text(json.dumps({"type": "input", "gesture": "pinch"}))
         assert recv(g)["title"] == "küçük"
         assert recv(p)["gesture"] == "pinch"
+
+
+def test_dusurulen_kare_sayisi_health_de_gorunur(client, monkeypatch):
+    monkeypatch.setattr(relay, "clock", lambda: 100.0)
+    relay.stats["frames_dropped"] = 0
+    with _pair(client, "FRM009") as (g, p):
+        for i in range(3):
+            g.send_text(_frame(ts=i))
+        g.send_text(json.dumps({"type": "input", "gesture": "pinch"}))
+        for _ in range(3):
+            recv(p)
+    # oda kapandıktan sonra da toplam korunur (yalnızca sayı; içerik yok)
+    assert client.get("/health").json()["frames_dropped"] == 1

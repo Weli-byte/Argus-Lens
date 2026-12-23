@@ -38,6 +38,7 @@ MAX_MESSAGE_BYTES = 64 * 1024
 MAX_FRAME_BYTES = 256 * 1024
 MAX_FRAMES_PER_S = 2
 clock = time.monotonic  # testlerde değiştirilir
+stats = {"frames_dropped": 0}  # tüm odalar, sunucu açık kaldıkça; /health'te görünür
 
 CLOSE_BAD_REQUEST = 4400
 CLOSE_UNKNOWN_ROOM = 4404
@@ -51,6 +52,10 @@ class Room:
     state: dict[str, str] = field(default_factory=dict)
     frame_times: deque = field(default_factory=deque)
     frames_dropped: int = 0
+
+    def drop_frame(self) -> None:
+        self.frames_dropped += 1
+        stats["frames_dropped"] += 1
 
     def frame_allowed(self) -> bool:
         now = clock()
@@ -74,7 +79,7 @@ rooms: dict[str, Room] = {}
 
 @app.get("/health")
 def health() -> dict:
-    return {"ok": True, "rooms": len(rooms)}
+    return {"ok": True, "rooms": len(rooms), "frames_dropped": stats["frames_dropped"]}
 
 
 async def _safe_send(ws: WebSocket | None, text: str) -> None:
@@ -120,7 +125,7 @@ async def ws_endpoint(ws: WebSocket, room: str = "", role: str = "") -> None:
             size = len(text.encode("utf-8"))
             if size > MAX_FRAME_BYTES:
                 if role == "glasses":
-                    r.frames_dropped += 1  # büyük mesaj yalnızca kare olabilir; içerik okunmadan düşer
+                    r.drop_frame()  # büyük mesaj yalnızca kare olabilir; içerik okunmadan düşer
                 continue
             # 64 KB'tan büyükse yalnızca kare olabilir: ayrıştırmadan önce ucuz ön eleme
             if size > MAX_MESSAGE_BYTES and not (role == "glasses" and text.lstrip().startswith(('{"type":"frame"', '{"type": "frame"'))):
@@ -134,7 +139,7 @@ async def ws_endpoint(ws: WebSocket, room: str = "", role: str = "") -> None:
                 if role != "glasses":
                     continue
                 if not r.frame_allowed():
-                    r.frames_dropped += 1
+                    r.drop_frame()
                     continue
             elif size > MAX_MESSAGE_BYTES:
                 continue

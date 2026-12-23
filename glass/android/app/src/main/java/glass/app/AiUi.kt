@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -166,9 +165,7 @@ fun ListeningModeControls(vm: GlassViewModel) {
 fun AiSettings(vm: GlassViewModel) {
     Text("Sağlayıcı")
     listOf("otomatik" to "Otomatik (sırayla dene)", "gemini" to "Gemini", "openai" to "OpenAI", "claude" to "Claude").forEach { (id, label) ->
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            RadioButton(vm.providerChoice == id, { vm.setProvider(id) }); Text(label)
-        }
+        RadioRow(vm.providerChoice == id, label) { vm.setProvider(id) }
     }
     GlassViewModel.PROVIDERS.forEach { id -> KeyField(vm, id) }
     var model by remember { mutableStateOf(vm.geminiModel) }
@@ -201,9 +198,7 @@ private fun KeyField(vm: GlassViewModel, id: String) {
 @Composable
 fun SpeechSettings(vm: GlassViewModel) {
     listOf("telefon" to "Telefonda tanıma (Android)", "sunucu" to "Sunucuda tanıma (Whisper)").forEach { (id, label) ->
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            RadioButton(vm.sttMethod == id, { vm.setStt(id) }); Text(label)
-        }
+        RadioRow(vm.sttMethod == id, label) { vm.setStt(id) }
     }
     var note by remember { mutableStateOf(vm.profileNote) }
     OutlinedTextField(
@@ -314,9 +309,7 @@ fun GlassesModeControls(vm: GlassViewModel) {
         "gozluk" to "Ray-Ban Display (Meta AI uygulaması gerekir)",
         "sahte" to "Sahte Ray-Ban Display (gözlüksüz test)",
     ).forEach { (id, label) ->
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            RadioButton(vm.glassesMode == id, { vm.changeGlassesMode(id) }); Text(label)
-        }
+        RadioRow(vm.glassesMode == id, label) { vm.changeGlassesMode(id) }
     }
     if (vm.datStatus.isNotEmpty()) Text(vm.datStatus, style = MaterialTheme.typography.bodySmall)
     if (vm.glassesMode == "gozluk" && activity != null) {
