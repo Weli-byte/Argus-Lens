@@ -97,6 +97,33 @@ export async function createScene(host, displayEl, overlayEl) {
   const wgCenter = wgBox.getCenter(new THREE.Vector3());
   const wgSize = wgBox.getSize(new THREE.Vector3());
   let hud = null;
+  let hudHidden = false;
+
+  // CSS3D katmanı derinlik tamponuna girmez: sap/menteşe önüne geçtiğinde ışın testiyle gizlenir.
+  // Saydam parçalar (lens, dalga kılavuzu) örtmez.
+  const occluders = [];
+  glasses.traverse((o) => {
+    if (!o.isMesh || o === wg) return;
+    const m = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (m && (m.transparent || (m.transmission || 0) > 0 || m.opacity < 1)) return;
+    occluders.push(o);
+  });
+  const ray = new THREE.Raycaster();
+  const hudWorld = new THREE.Vector3();
+  const toHud = new THREE.Vector3();
+  function updateOcclusion() {
+    if (!hud) return;
+    hud.getWorldPosition(hudWorld);
+    toHud.subVectors(hudWorld, camera.position);
+    const dist = toHud.length();
+    ray.set(camera.position, toHud.normalize());
+    ray.far = dist - 0.001;
+    const hidden = ray.intersectObjects(occluders, false).length > 0;
+    if (hidden !== hudHidden) {
+      hudHidden = hidden;
+      displayEl.style.visibility = hidden ? "hidden" : "";
+    }
+  }
 
   // ---- Göz görünümü yedeği: kamera yoksa içinden bakılan 3D oda
   const room = new RoomEnvironment();
@@ -138,6 +165,8 @@ export async function createScene(host, displayEl, overlayEl) {
     if (!hud) return;
     scene.remove(hud); // CSS3DObject öğeyi DOM'dan çıkarır
     hud = null;
+    hudHidden = false;
+    displayEl.style.visibility = "";
     for (const p of ["position", "transform", "pointerEvents", "userSelect", "width"]) displayEl.style[p] = "";
     overlayEl.appendChild(displayEl);
   }
@@ -186,6 +215,7 @@ export async function createScene(host, displayEl, overlayEl) {
     }
     if (view === "dis") {
       controls.update();
+      updateOcclusion();
       renderer.render(scene, camera);
       css.render(scene, camera);
     } else if (bg === "oda") {
@@ -198,5 +228,12 @@ export async function createScene(host, displayEl, overlayEl) {
     }
   });
 
-  return { setView, setBackground, setColor, pulseBand, fps: () => fps, view: () => view };
+  // Test ve tanıtım için: dış görünüm kamerasını belirli bir noktaya taşı
+  function lookFrom(x, y, z) {
+    camera.position.set(x, y, z);
+    controls.update();
+    updateOcclusion();
+  }
+
+  return { setView, setBackground, setColor, pulseBand, lookFrom, hudHidden: () => hudHidden, fps: () => fps, view: () => view };
 }

@@ -115,6 +115,10 @@ async function init() {
     n.hidden = false;
   }
   status3d.scene = !!scene;
+  if (scene) {
+    status3d.lookFrom = scene.lookFrom; // test/tanıtım: dış görünüm kamerası
+    status3d.hudHidden = scene.hudHidden;
+  }
   status3d.sceneDone = true;
   setInterval(() => { status3d.fps = scene ? scene.fps() : 0; }, 500);
 }

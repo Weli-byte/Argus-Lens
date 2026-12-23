@@ -293,3 +293,22 @@ def test_ekran_kapaliyken_secim_gitmez(pw, relay):
     page.keyboard.press("p")
     assert wait_for(lambda: phone.of("input"))
     phone.close(); b.close()
+
+
+def test_dis_gorunumde_sap_ekrani_orter(pw, relay):
+    b, page, phone = open_sim(pw, relay, "SMK014")
+    page.wait_for_function("window.glassSim3d.sceneDone", timeout=90_000)
+    if not page.evaluate("window.glassSim3d.scene"):
+        phone.close(); b.close()
+        pytest.skip("WebGL/3D sahne yok (GPU'suz ortam)")
+    page.evaluate("document.getElementById('view-dis').click()")
+    page.wait_for_function("window.glassSim3d.view === 'dis'")
+    vis = "getComputedStyle(document.getElementById('display')).visibility"
+    assert page.evaluate("window.glassSim3d.lookFrom(-0.095, 0.035, -0.17), window.glassSim3d.hudHidden()") is False
+    assert page.evaluate(vis) == "visible"
+    # Sağ sapın yanından: sap ekranın önünde, CSS3D katmanı gizlenmeli
+    assert page.evaluate("window.glassSim3d.lookFrom(-0.33, 0.0, 0.0), window.glassSim3d.hudHidden()") is True
+    assert page.evaluate(vis) == "hidden"
+    page.evaluate("document.getElementById('view-goz').click()")
+    assert page.evaluate(vis) == "visible", "göz görünümünde ekran her zaman görünür"
+    phone.close(); b.close()
