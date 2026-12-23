@@ -19,6 +19,7 @@ import com.meta.wearable.dat.display.views.TextColor
 import com.meta.wearable.dat.display.views.TextStyle
 import com.meta.wearable.dat.inputs.addInputs
 import com.meta.wearable.dat.inputs.types.InputEvent
+import com.meta.wearable.dat.inputs.types.InputSource
 import com.meta.wearable.dat.inputs.types.InputsConfiguration
 import com.meta.wearable.dat.inputs.types.NavDirection
 import com.meta.wearable.dat.mockdevice.MockDeviceKit
@@ -114,6 +115,21 @@ class DatTransport(
         }
     }
 
+    /**
+     * Sahte bileklik (yalnızca sahte gözlükte): MockDeviceKit girişleri gerçek DAT giriş yolundan
+     * (`addInputs` -> InputEvent) geçer; bileklik hareketleri gözlüksüz uçtan uca denenir.
+     */
+    fun mockBand(action: String) {
+        val input = mockGlasses?.services?.input ?: return
+        val src = InputSource.NEURAL_BAND
+        when (action) {
+            "sol" -> input.navLeft(src)
+            "sag" -> input.navRight(src)
+            "sec" -> input.select(src)
+            "geri" -> input.back(src)
+        }
+    }
+
     /** Gerçek gözlük için Meta AI uygulamasında kayıt akışını başlatır. */
     fun register(activity: Activity) = Wearables.startRegistration(activity)
 
@@ -145,6 +161,7 @@ class DatTransport(
         s.addInputs(InputsConfiguration()).onSuccess { inputs ->
             jobs += scope.launch {
                 inputs.events.collect { ev ->
+                    android.util.Log.i("GLASS_DAT", "girdi ${ev::class.simpleName}")
                     when (ev) {
                         // Select odaktaki düğmeye basar (onay kartında Onayla/Reddet, yoksa pinch).
                         is InputEvent.Select -> runtime.select()
@@ -162,6 +179,10 @@ class DatTransport(
                     }
                 }
             }
+        }.onFailure { e, _ ->
+            // Girdi yoksa ekrandaki düğmeler ve telefon ses tuşları kullanılır
+            android.util.Log.i("GLASS_DAT", "girdi açılamadı: $e")
+            onStatus("Ray-Ban Display bağlı (bileklik girdisi yok: $e)")
         }
     }
 

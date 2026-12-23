@@ -186,6 +186,7 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
             }
             val shown = engine.onLensResponse(body)
             val ms = android.os.SystemClock.elapsedRealtime() - t0
+            if (shown != null) pilot.recordLatency("lens", ms)
             visionStatus = if (shown == null) LensText.FAILED else "$shown nesne · $ms ms"
             visionBusy = false
             sync()
@@ -290,6 +291,33 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearLens() { engine.memory.clearAll(); refreshLens(); notice("Lens Belleği silindi.") }
 
+    // ---- Sprint 8: pilot ölçümleri (anonim; yalnızca sayılar, yerel dosya)
+    private var pilot = glass.core.PilotMetrics()
+    private var pilotStartMs = System.currentTimeMillis()
+    var pilotStatus by mutableStateOf("")
+        private set
+
+    /** Yeni pilot oturumu: ölçümler sıfırlanır, süre bu andan sayılır. */
+    fun startPilotSession() {
+        pilot = glass.core.PilotMetrics()
+        pilotStartMs = System.currentTimeMillis()
+        pilotStatus = "Pilot oturumu başladı."
+    }
+
+    /** Anonim özeti uygulamanın kendi klasörüne yazar (Android/data/glass.app/files/pilot/). Kare, ses, metin yok. */
+    fun savePilotMetrics(): java.io.File? {
+        val now = System.currentTimeMillis()
+        val rows = engine.audit.all().filter { it.timeMs >= pilotStartMs }
+        val json = pilot.toJson(pilot.summary(rows, sessionMs = now - pilotStartMs))
+        val dir = getApplication<Application>().getExternalFilesDir("pilot") ?: return null.also { pilotStatus = "Klasör açılamadı." }
+        val name = "pilot_" + java.text.SimpleDateFormat("yyyyMMdd_HHmm", java.util.Locale.ROOT).format(java.util.Date(now)) + ".json"
+        return java.io.File(dir, name).apply { writeText(json) }.also { pilotStatus = "Kaydedildi: files/pilot/$name" }
+    }
+
+    fun pilotJson(): String = pilot.toJson(
+        pilot.summary(engine.audit.all().filter { it.timeMs >= pilotStartMs }, sessionMs = System.currentTimeMillis() - pilotStartMs)
+    )
+
     /** Günlük dışa aktarma metni (paylaşım menüsüyle; dosyaya yazılmaz). */
     fun auditExport(format: String, kinds: Set<String>): String {
         val rows = engine.audit.all().filter { kinds.isEmpty() || it.kind.name in kinds }
@@ -334,6 +362,7 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun registerGlasses(activity: android.app.Activity) = dat.register(activity)
+    fun mockBand(action: String) = dat.mockBand(action)
     fun glassesPreview(ctx: android.content.Context): android.view.View? = dat.previewView(ctx)
 
     fun setSensors(speed: Float = speedKmh, vehicle: Boolean = inVehicle, meeting: Boolean = inMeeting) {
@@ -553,9 +582,11 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
         }
         askBusy = true
         val ctx = engine.askContext()
+        val t0 = android.os.SystemClock.elapsedRealtime()
         background.execute {
             val shaped = engine.router.askForCard(question, ctx)
             main.post {
+                pilot.recordLatency("soru", android.os.SystemClock.elapsedRealtime() - t0)
                 engine.showAnswer(shaped)
                 lastAnswer = shaped.lines.joinToString("\n")
                 lastRoute = shaped.answer.route ?: shaped.answer.providerId

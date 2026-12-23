@@ -191,7 +191,11 @@ class ConsentManager(
         if (pending?.id == p.id) pending = null
         if (!finished.add(p.id)) return null // aynı id ikinci kez sonuçlanamaz
         audit.add(
-            AuditEntry(nowMs, AuditKind.CONSENT, p.action.toCard().summary, decision.name, how.name, p.action.kind)
+            AuditEntry(
+                nowMs, AuditKind.CONSENT, p.action.toCard().summary, decision.name, how.name, p.action.kind,
+                // Pilot ölçümü: kart gözlükte göründükten karara kadar geçen ms (görünmediyse yok)
+                value = p.shownAtMs?.let { nowMs - it },
+            )
         )
         val outcome = ConsentOutcome(p.id, p.action, decision, how)
         executor.run(p.action, outcome)

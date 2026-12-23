@@ -316,6 +316,15 @@ fun GlassesModeControls(vm: GlassViewModel) {
         OutlinedButton(onClick = { vm.registerGlasses(activity) }) { Text("Gözlüğü kaydet (Meta AI)") }
     }
     if (vm.glassesMode == "sahte") {
+        Text("Sahte bileklik (Neural Band hareketleri):", style = MaterialTheme.typography.titleSmall)
+        androidx.compose.foundation.layout.Row {
+            OutlinedButton(onClick = { vm.mockBand("sol") }) { Text("← Onayla") }
+            OutlinedButton(onClick = { vm.mockBand("sag") }) { Text("Reddet →") }
+        }
+        androidx.compose.foundation.layout.Row {
+            OutlinedButton(onClick = { vm.mockBand("sec") }) { Text("Seç") }
+            OutlinedButton(onClick = { vm.mockBand("geri") }) { Text("Geri") }
+        }
         Text("Sahte gözlüğün ekranı:", style = MaterialTheme.typography.titleSmall)
         key(vm.previewNonce) {
             androidx.compose.ui.viewinterop.AndroidView(

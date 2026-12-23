@@ -318,6 +318,13 @@ private fun LogTab(vm: GlassViewModel) {
             OutlinedButton(onClick = { share(vm.auditExport("csv", kinds), "text/csv") }) { Text("CSV") }
             OutlinedButton(onClick = vm::clearAudit) { Text("Temizle") }
         }
+        Text("Pilot ölçümleri (anonim: yalnızca sayılar ve süreler)", style = MaterialTheme.typography.titleSmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedButton(onClick = vm::startPilotSession) { Text("Oturumu başlat") }
+            OutlinedButton(onClick = { vm.savePilotMetrics() }) { Text("Kaydet") }
+            OutlinedButton(onClick = { share(vm.pilotJson(), "application/json") }) { Text("Paylaş") }
+        }
+        if (vm.pilotStatus.isNotEmpty()) Text(vm.pilotStatus, style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(8.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             items(vm.auditEntries.filter { kinds.isEmpty() || it.kind.name in kinds }) { e ->
