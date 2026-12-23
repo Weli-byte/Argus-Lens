@@ -8,7 +8,7 @@ Tarih: 2026-12-23 · Dal: `glass-baslangic` · Plan: `docs/S7_PLAN.md` · CI: ru
 |---|---|
 | Onay kartı seçilen girdiyle onaylanır/reddedilir; 600 ms koruması testli | Tamam: çekirdek testleri (1000 rastgele senaryo dahil), emülatörde ses tuşu, simülatörde P/←→ |
 | Bileklik karar belgesi kaynaklı | Tamam: `docs/BILEKLIK_KARAR.md` (bileklik "kısmen açık") |
-| 3D simülatör: göz görünümü + dış görünüm; 6.12 kuralları testli | Tamam: `web/sim3d.html`, duman testi 10/10 |
+| 3D simülatör: göz görünümü + dış görünüm; 6.12 kuralları testli | Tamam: `web/sim3d.html`, duman testi 13/13 |
 | Render'lar "gerçekçi" diye onaylandı | **Senin onayını bekliyor**: `docs/img/s7_*.png` |
 | Kare diske/günlüğe yazılmıyor, CI yeşil | Relay testi var. CI'da 6 işten 5'i yeşil; S3 senaryosu gece saati yüzünden kırmızı (S7'den bağımsız, aşağıda) |
 
