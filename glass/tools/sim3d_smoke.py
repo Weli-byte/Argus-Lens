@@ -227,7 +227,8 @@ def test_gorunumler_ve_ekran_goruntusu(pw, relay):
     page.wait_for_function("!!document.getElementById('display').closest('#three-host')", timeout=30_000)
     time.sleep(2.0)
     page.screenshot(path=str(IMG / "s7_sim_dis.png"))
-    page.click("#view-goz")
+    # Yazılım çiziminde (CI) ana iş parçacığı meşgul: tıklama doğrudan JS ile
+    page.evaluate("document.getElementById('view-goz').click()")
     assert page.evaluate("!!document.getElementById('display').closest('#eye-overlay')"), "ekran göz katmanına dönmeli"
     phone.close(); b.close()
 
