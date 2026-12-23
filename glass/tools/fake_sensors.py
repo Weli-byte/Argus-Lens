@@ -43,11 +43,24 @@ TIMELINE = [
 ]
 
 
-def java_env() -> dict:
+def daytime_tz(utc_hour: int) -> str:
+    """Yerel saatin öğlen (12) olduğu sabit saat dilimi. Senaryo gece kuralına (23–07) takılmasın diye
+    masaüstü telefon bu dilimde çalıştırılır; aksi halde sonuç testin çalıştığı saate bağlı olur."""
+    offset = (12 - utc_hour) % 24
+    if offset > 12:
+        offset -= 24  # Etc/GMT dilimleri -12..+12 (işaret ters: Etc/GMT-3 = UTC+3)
+    return "Etc/GMT" + ("+" if offset <= 0 else "-") + str(abs(offset))
+
+
+def java_env(pin_daytime: bool = False) -> dict:
     env = dict(os.environ)
     jh = os.environ.get("GLASS_JAVA_HOME") or os.environ.get("JAVA_HOME")
     if jh:
         env["JAVA_HOME"] = jh
+    if pin_daytime:
+        from datetime import datetime, timezone
+        tz = daytime_tz(datetime.now(timezone.utc).hour)
+        env["JAVA_OPTS"] = (env.get("JAVA_OPTS", "") + f" -Duser.timezone={tz}").strip()
     return env
 
 
@@ -99,7 +112,7 @@ def main() -> None:
         sys.exit("--room (simülasyondaki kod) ya da --headless gerekli.")
 
     proc = subprocess.Popen([str(DESK), "--relay", a.relay, "--room", room], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, text=True, encoding="utf-8", env=java_env(), shell=False)
+                            stderr=subprocess.STDOUT, text=True, encoding="utf-8", env=java_env(pin_daytime=a.headless), shell=False)
     events: list[dict] = []
 
     def reader():

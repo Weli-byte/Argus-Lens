@@ -79,7 +79,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - run: GLASS_CORE_ONLY=1 ./gradlew --no-daemon :desk:installDist
         working-directory: glass/android
-      - run: pip install -r glass/relay/requirements.txt websockets
+      - run: pip install -r glass/relay/requirements.txt websockets pytest
+      # Senaryo masaüstü telefonu öğlen saat diliminde çalıştırır (gece kuralı 23–07 sonucu bozmasın)
+      - run: python -m pytest -q glass/tools/tests -p no:cacheprovider
       - run: |
           cd glass/relay && python -m uvicorn relay:app --host 127.0.0.1 --port 8765 &
           sleep 3
