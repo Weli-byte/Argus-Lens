@@ -1,6 +1,6 @@
 # Sprint 7 raporu — Bileklik girişi + gerçekçi 3D web gözlük simülatörü
 
-Tarih: 2026-12-23 · Dal: `glass-baslangic` · Plan: `docs/S7_PLAN.md` · CI: (aşağıda)
+Tarih: 2026-12-23 · Dal: `glass-baslangic` · Plan: `docs/S7_PLAN.md` · CI: run 51205822672
 
 ## Kabul ölçütleri
 
@@ -10,7 +10,7 @@ Tarih: 2026-12-23 · Dal: `glass-baslangic` · Plan: `docs/S7_PLAN.md` · CI: (a
 | Bileklik karar belgesi kaynaklı | Tamam: `docs/BILEKLIK_KARAR.md` (bileklik "kısmen açık") |
 | 3D simülatör: göz görünümü + dış görünüm; 6.12 kuralları testli | Tamam: `web/sim3d.html`, duman testi 10/10 |
 | Render'lar "gerçekçi" diye onaylandı | **Senin onayını bekliyor**: `docs/img/s7_*.png` |
-| Kare diske/günlüğe yazılmıyor, CI yeşil | Relay testi var; CI sonucu aşağıda |
+| Kare diske/günlüğe yazılmıyor, CI yeşil | Relay testi var. CI'da 6 işten 5'i yeşil; S3 senaryosu gece saati yüzünden kırmızı (S7'den bağımsız, aşağıda) |
 
 ## Yapılanlar (neden)
 
@@ -27,10 +27,23 @@ Tarih: 2026-12-23 · Dal: `glass-baslangic` · Plan: `docs/S7_PLAN.md` · CI: (a
 
 ## Ölçümler
 
-- Çekirdek testleri: 149/149 · Relay testleri: 18/18 · Duman testi: 10/10.
+- Çekirdek testleri: 154/154 · Relay testleri: 19/19 · Duman testi: 13/13 (CI'da 12 geçti, fps testi GPU olmadığından atlandı).
 - Simülatör fps: 60 (RTX 4070). Chromium Intel GPU'yu seçerse ~20 fps.
 - Telefonsuz demoda ilk kutu "Kamerayı paylaş"tan 3,4 sn sonra geldi; Lens isteği ~1 sn.
 - Model boyutları: `glasses.glb` 4,16 MB, `band.glb` 2,29 MB.
+
+## Son inceleme ve düzeltmeler
+
+Taze bir inceleme ajanı tüm dalı inceledi: kritik bulgu yok, 3 önemli, 6 küçük bulgu çıktı. Önemlilerin hepsi düzeltildi:
+1. **Onay koruması artık kart gözlükte göründüğünde başlıyor.** Eskiden kart sırada beklerken yapılan pinch, görülmemiş bir eylemi onaylayabiliyordu. Gözlük (simülatör ve gerçek gözlük tarafı) artık `consent_shown` bildiriyor. Bu bildirim gelmeden onay mümkün değil; sadece ret ya da süre dolması işliyor.
+2. **Simülatör kamera iznini beklerken donmuyor.** CI'daki duman testi hatalarının bir sebebi buydu.
+3. **Lens kapalıyken gözlüğe her kare için hata kartı gitmiyor.** Emülatörde doğrulandı: 11 kare, 0 kart.
+
+Ayrıca CI'da `three.module.js` eksikti: `.gitignore`'daki `build/` kuralı onu dışarıda bırakmıştı. Düzeltildi.
+
+## CI'daki kırmızı iş (S7'den bağımsız)
+
+"Sürüş/dikkat senaryosu" CI'da 23:50 UTC sonrası çalıştığı için gece kuralı (23–07) devreye giriyor ve "tek özet kartı" kontrolü kalıyor. Yerelde gündüz saat dilimiyle 7/7 geçti. Bu eski, saate bağlı bir test kırılması. 07:00 UTC'den (10:00 TR) sonra CI yeniden çalıştırılınca yeşil olması beklenir. Kalıcı çözüm için senaryonun saati sabitlenebilir.
 
 ## Senin kararın gereken noktalar
 
@@ -43,6 +56,7 @@ Tarih: 2026-12-23 · Dal: `glass-baslangic` · Plan: `docs/S7_PLAN.md` · CI: (a
 - DAT Nav olayının gerçek/sahte gözlükte Onayla/Reddet odağını değiştirmesi: sahte cihazdan Nav gönderme bağlanmadı. Mantık çekirdek testlerinde var.
 - Gerçek telefonda (Redmi 12) ses tuşu ve kare akışı; yalnızca emülatörde denendi.
 - Gerçek web kamerasıyla canlı görüntü: testlerde Chromium sahte kamerası ve bir COCO fotoğrafı kullanıldı.
+- Gece bellek azaldığında sistem emülatörü ve Lens sunucusunu kapattı. Testler bitmişti; yeniden başlatılmadı.
 
 ## Bilinen küçük sorunlar
 
