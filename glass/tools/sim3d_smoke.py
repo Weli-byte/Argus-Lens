@@ -304,7 +304,7 @@ def test_dis_gorunumde_sap_ekrani_orter(pw, relay):
     page.evaluate("document.getElementById('view-dis').click()")
     page.wait_for_function("window.glassSim3d.view === 'dis'")
     vis = "getComputedStyle(document.getElementById('display')).visibility"
-    assert page.evaluate("window.glassSim3d.lookFrom(-0.095, 0.035, -0.17), window.glassSim3d.hudHidden()") is False
+    assert page.evaluate("window.glassSim3d.lookFrom(-0.07, 0.035, -0.17), window.glassSim3d.hudHidden()") is False
     assert page.evaluate(vis) == "visible"
     # Sağ sapın yanından: sap ekranın önünde, CSS3D katmanı gizlenmeli
     assert page.evaluate("window.glassSim3d.lookFrom(-0.33, 0.0, 0.0), window.glassSim3d.hudHidden()") is True

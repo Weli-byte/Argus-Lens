@@ -47,7 +47,7 @@ export async function createScene(host, displayEl, overlayEl) {
   scene.add(key);
 
   const camera = new THREE.PerspectiveCamera(32, 1, 0.01, 20);
-  camera.position.set(-0.095, 0.035, -0.17); // kullanıcının arkasından-sağından: ekran sağ lenste görünür
+  camera.position.set(-0.07, 0.035, -0.17); // kullanıcının arkasından-sağından: ekran sağ lenste görünür
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(-0.03, 0.0, 0.0);
   controls.enableDamping = true;
@@ -109,16 +109,23 @@ export async function createScene(host, displayEl, overlayEl) {
     occluders.push(o);
   });
   const ray = new THREE.Raycaster();
-  const hudWorld = new THREE.Vector3();
+  const probe = new THREE.Vector3();
   const toHud = new THREE.Vector3();
-  function updateOcclusion() {
-    if (!hud) return;
-    hud.getWorldPosition(hudWorld);
-    toHud.subVectors(hudWorld, camera.position);
+  // Ekranın merkezi ve 4 köşesi (CSS3D yerel birimi: piksel). Biri bile örtülüyse katman gizlenir;
+  // CSS katmanı kısmen kırpılamadığı için yarım örtülü ekran sapın üstünde çizilmesin.
+  const probes = [[0, 0], [-290, -290], [290, -290], [-290, 290], [290, 290]];
+  function occluded(lx, ly) {
+    probe.set(lx, ly, 0).applyMatrix4(hud.matrixWorld);
+    toHud.subVectors(probe, camera.position);
     const dist = toHud.length();
     ray.set(camera.position, toHud.normalize());
     ray.far = dist - 0.001;
-    const hidden = ray.intersectObjects(occluders, false).length > 0;
+    return ray.intersectObjects(occluders, false).length > 0;
+  }
+  function updateOcclusion() {
+    if (!hud) return;
+    hud.updateMatrixWorld();
+    const hidden = probes.some(([x, y]) => occluded(x, y));
     if (hidden !== hudHidden) {
       hudHidden = hidden;
       displayEl.style.visibility = hidden ? "hidden" : "";

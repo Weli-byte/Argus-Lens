@@ -32,7 +32,9 @@ def lens_sdf(gx, gy, side):
 
 def frame_sdf(gx, gy):
     l_in, r_in = lens_sdf(gx, gy, +1), lens_sdf(gx, gy, -1)
-    rim = np.where(gy > 0, 0.0052, 0.0041)
+    # Üst çerçeve kalın, alt ince; geçiş yumuşak (ani geçiş dış kenarda basamak yapıyordu)
+    t = np.clip((gy + 0.008) / 0.016, 0.0, 1.0)
+    rim = 0.0041 + 0.0011 * t * t * (3 - 2 * t)
     outer = C.smin(l_in - rim, r_in - rim, 0.004)
     # Kaş hattı uçlara kadar uzanır ve menteşe bloğunu taşır (ayrı kulak parçası yok: basamak oluşmaz)
     brow = C.sd_round_box(gx, gy, 0, 0.0150, 0.0688, 0.0072, 0.0058, 0.0058, taper=0.0)
