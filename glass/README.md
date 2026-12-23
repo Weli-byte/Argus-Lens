@@ -2,10 +2,13 @@
 
 Meta Ray-Ban Display için telefon merkezli, açık ve denetlenebilir yapay zekâ katmanı. Argus Lens (bu deponun geri kalanı) görü çekirdeğidir. Ayrıntılı şartname: [SPEC.md](SPEC.md).
 
-**Temel ilke:** karar telefonda verilir. Gözlük (şimdilik web simülasyonu) yalnızca çizer, ses çalar ve pinch toplar.
+**Temel ilke:** karar telefonda verilir. Gözlük yalnızca çizer, ses çalar ve girdi (pinch, bileklik) toplar.
+
+Sürüm: **v0.1.0** (S0–S8). Gerçek gözlükte denenmedi (donanım yok); gözlük yerine 2B/3D web simülasyonu ve Meta'nın sahte cihazı (MockDeviceKit) kullanıldı.
 
 ```
-[Gözlük simülasyonu (web)] <--WebSocket--> [relay] <--WebSocket--> [Telefon: Argus Glass]
+[Gözlük simülasyonu (2B / 3D web)] <--WebSocket--> [relay] <--WebSocket--> [Telefon: Argus Glass] --HTTP--> [Argus Lens sunucusu]
+[Ray-Ban Display ya da sahte cihaz] <------ Meta DAT (Bluetooth) ------>  [Telefon: Argus Glass]
 ```
 
 ## Klasörler
@@ -13,13 +16,14 @@ Meta Ray-Ban Display için telefon merkezli, açık ve denetlenebilir yapay zek�
 | Klasör | İçerik |
 |---|---|
 | `android/core` | Saf Kotlin çekirdek (`glass.core`): Glass Box, Sürüş L0–L3, Dikkat Bütçesi, Pinch-to-Consent, Telafi, Lens Belleği, sağlayıcı yönlendirme, protokol. Android'siz, JVM'de test edilir |
-| `android/app` | Compose telefon uygulaması (`glass.app`): Kumanda / Ayarlar / Günlük sekmeleri, `RelayTransport` |
+| `android/app` | Compose telefon uygulaması (`glass.app`): Kumanda / Ayarlar / Günlük sekmeleri, `RelayTransport` (simülasyon), `DatTransport` (Ray-Ban Display / sahte cihaz), pilot ölçümleri |
+| `android/desk` | Masaüstü "telefon": gerçek çekirdek + relay, senaryo betikleri için |
 | `relay` | FastAPI WebSocket aktarımı: `/ws?room=KOD&role=phone\|glasses`; gözlük simülasyonunu da `/` adresinden sunar |
-| `web` | Gözlük simülasyonu (600x600, HTML/CSS/JS) |
+| `web` | Gözlük simülasyonu: 2B (`index.html`, 600x600), 3D (`sim3d.html`, Three.js + Blender modelleri), gözlük web uygulaması (`webapp.html`) |
 | `shared` | `config.json` (tüm eşikler), `scenes.json` (örnek sahneler), `labels_tr.json` (nesne adları) |
-| `server` | Görü uç noktası `/glasses/describe` (Florence-2, kare yalnızca bellekte), testleri |
-| `tools` | `fake_phone.py` (sahte telefon), `photo_to_glasses.py`, `latency_report.py` |
-| `docs` | Sprint raporları ve ölçümler |
+| `server` | Görü `/glasses/describe` (Florence-2), konuşma `/glasses/transcribe` (Whisper), kişisel yardımcı `/glasses/ask`, eylem planı `/glasses/plan`; kare ve ses yalnızca bellekte |
+| `tools` | `fake_phone.py`, `fake_sensors.py`, `scenario_c.py`, `photo_to_glasses.py`, `latency_report.py`, `calibration.py`, `wer_eval.py`, `sim3d_smoke.py`, `droid.py`, `blender/` |
+| `docs` | Sprint raporları, ölçümler, `PILOT.md`, `PILOT_RAPORU.md`, `GIZLILIK.md`, `BENZERLER.md`, `SUNUM.md`, `KALIBRASYON.md` |
 
 ## Çalıştırma
 
@@ -69,6 +73,12 @@ Gerçek gözlük olmadan Ray-Ban Display davranışı: sağ gözde 600x600 tek e
 
 Telefonsuz tam demo: `py -3.14 -m glass.server.glasses_api` (Lens) + `./run_demo.sh` + `python tools/fake_phone.py --room KOD --senaryo yok --lens http://127.0.0.1:8095`. Modelleri yeniden üretmek: `tools/blender/KAYNAKLAR.md`. Duman testi: `py -3.14 -m pytest -q tools/sim3d_smoke.py`. Bileklik araştırması: `docs/BILEKLIK_KARAR.md`.
 
+**Pilot ölçümleri (S8)**: telefonda Günlük → Pilot ölçümleri → "Oturumu başlat" … "Kaydet". Dosya `Android/data/glass.app/files/pilot/pilot_*.json`, yalnızca sayılar (ekran süresi, gecikme p50/p95, onay karar süresi). Plan: `docs/PILOT.md`.
+
+**Sahte Ray-Ban Display (S6–S7)**: Ayarlar → Gözlük bağlantısı → "Sahte Ray-Ban Display". Aynı bölümde "Sahte bileklik" düğmeleri (← Onayla, Reddet →, Seç, Geri) Meta DAT giriş yolunu gözlüksüz dener.
+
+**Güven kalibrasyonu**: `py -3.14 glass/tools/calibration.py --n 300` (COCO val2017; sonuç `docs/KALIBRASYON.md`).
+
 **Sahte telefon (Android'siz)**
 
 ```bash
@@ -92,6 +102,10 @@ cd glass/android
 cd glass/relay && .venv/bin/python -m pytest -q tests
 ```
 
-## Gizlilik değişmezleri (SPEC 6.11)
+## Gizlilik
+
+Veri akışı, saklama süreleri ve rıza metni taslakları: [`docs/GIZLILIK.md`](docs/GIZLILIK.md) (hukuki görüş değildir).
+
+### Değişmezler (SPEC 6.11)
 
 Kare ya da ses diske yazılmaz · onaysız sonuçlu eylem yoktur · API anahtarları şifreli saklanır ve günlüğe yazılmaz · telafi ve sürüş özellikleri tıbbi ya da kaza önleme vaadi taşımaz · görünür metinler Türkçedir.

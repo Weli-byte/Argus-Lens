@@ -23,7 +23,7 @@ import urllib.request
 from dataclasses import dataclass
 
 from glass.server import privacy
-from glass.server.memory_store import Fact, UserVault, VocabItem
+from glass.server.memory_store import Fact, UserVault
 
 OLLAMA = os.environ.get("GLASS_OLLAMA_URL", "http://127.0.0.1:11434")
 LOCAL_MODEL = os.environ.get("GLASS_LOCAL_MODEL", "gemma4:e2b")

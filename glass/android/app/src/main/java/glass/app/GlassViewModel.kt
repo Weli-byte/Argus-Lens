@@ -309,9 +309,9 @@ class GlassViewModel(app: Application) : AndroidViewModel(app) {
         val now = System.currentTimeMillis()
         val rows = engine.audit.all().filter { it.timeMs >= pilotStartMs }
         val json = pilot.toJson(pilot.summary(rows, sessionMs = now - pilotStartMs))
-        val dir = getApplication<Application>().getExternalFilesDir("pilot") ?: return null.also { pilotStatus = "Klasör açılamadı." }
-        val name = "pilot_" + java.text.SimpleDateFormat("yyyyMMdd_HHmm", java.util.Locale.ROOT).format(java.util.Date(now)) + ".json"
-        return java.io.File(dir, name).apply { writeText(json) }.also { pilotStatus = "Kaydedildi: files/pilot/$name" }
+        val f = PilotExport.write(getApplication(), json, now)
+        pilotStatus = if (f == null) "Klasör açılamadı." else "Kaydedildi: files/pilot/${f.name}"
+        return f
     }
 
     fun pilotJson(): String = pilot.toJson(

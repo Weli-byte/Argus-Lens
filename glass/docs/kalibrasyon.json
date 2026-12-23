@@ -1,0 +1,227 @@
+{
+  "goruntu": 300,
+  "tespit": 3140,
+  "kapsam_disi_etiket": 1242,
+  "degerlendirilen": 1898,
+  "iou_esigi": 0.5,
+  "guven_esigi": 0.6,
+  "conf": {
+    "ece": 0.116,
+    "esik_ustu": {
+      "n": 978,
+      "kesinlik": 0.728
+    },
+    "esik_alti": {
+      "n": 920,
+      "kesinlik": 0.57
+    },
+    "aralik": [
+      {
+        "aralik": "0.0-0.1",
+        "n": 17,
+        "ort_guven": 0.071,
+        "dogruluk": 0.706
+      },
+      {
+        "aralik": "0.1-0.2",
+        "n": 95,
+        "ort_guven": 0.154,
+        "dogruluk": 0.653
+      },
+      {
+        "aralik": "0.2-0.3",
+        "n": 110,
+        "ort_guven": 0.255,
+        "dogruluk": 0.582
+      },
+      {
+        "aralik": "0.3-0.4",
+        "n": 183,
+        "ort_guven": 0.352,
+        "dogruluk": 0.481
+      },
+      {
+        "aralik": "0.4-0.5",
+        "n": 222,
+        "ort_guven": 0.45,
+        "dogruluk": 0.554
+      },
+      {
+        "aralik": "0.5-0.6",
+        "n": 293,
+        "ort_guven": 0.553,
+        "dogruluk": 0.597
+      },
+      {
+        "aralik": "0.6-0.7",
+        "n": 315,
+        "ort_guven": 0.651,
+        "dogruluk": 0.689
+      },
+      {
+        "aralik": "0.7-0.8",
+        "n": 264,
+        "ort_guven": 0.746,
+        "dogruluk": 0.682
+      },
+      {
+        "aralik": "0.8-0.9",
+        "n": 247,
+        "ort_guven": 0.85,
+        "dogruluk": 0.765
+      },
+      {
+        "aralik": "0.9-1.0",
+        "n": 152,
+        "ort_guven": 0.943,
+        "dogruluk": 0.829
+      }
+    ]
+  },
+  "label_conf": {
+    "ece": 0.25,
+    "esik_ustu": {
+      "n": 1472,
+      "kesinlik": 0.645
+    },
+    "esik_alti": {
+      "n": 426,
+      "kesinlik": 0.676
+    },
+    "aralik": [
+      {
+        "aralik": "0.0-0.1",
+        "n": 11,
+        "ort_guven": 0.085,
+        "dogruluk": 0.727
+      },
+      {
+        "aralik": "0.1-0.2",
+        "n": 59,
+        "ort_guven": 0.178,
+        "dogruluk": 0.678
+      },
+      {
+        "aralik": "0.2-0.3",
+        "n": 50,
+        "ort_guven": 0.25,
+        "dogruluk": 0.72
+      },
+      {
+        "aralik": "0.3-0.4",
+        "n": 82,
+        "ort_guven": 0.352,
+        "dogruluk": 0.634
+      },
+      {
+        "aralik": "0.4-0.5",
+        "n": 93,
+        "ort_guven": 0.453,
+        "dogruluk": 0.656
+      },
+      {
+        "aralik": "0.5-0.6",
+        "n": 131,
+        "ort_guven": 0.552,
+        "dogruluk": 0.695
+      },
+      {
+        "aralik": "0.6-0.7",
+        "n": 168,
+        "ort_guven": 0.646,
+        "dogruluk": 0.732
+      },
+      {
+        "aralik": "0.7-0.8",
+        "n": 314,
+        "ort_guven": 0.758,
+        "dogruluk": 0.634
+      },
+      {
+        "aralik": "0.8-0.9",
+        "n": 246,
+        "ort_guven": 0.861,
+        "dogruluk": 0.72
+      },
+      {
+        "aralik": "0.9-1.0",
+        "n": 744,
+        "ort_guven": 0.962,
+        "dogruluk": 0.605
+      }
+    ]
+  },
+  "box_conf": {
+    "ece": 0.131,
+    "esik_ustu": {
+      "n": 1601,
+      "kesinlik": 0.706
+    },
+    "esik_alti": {
+      "n": 297,
+      "kesinlik": 0.357
+    },
+    "aralik": [
+      {
+        "aralik": "0.0-0.1",
+        "n": 0,
+        "ort_guven": null,
+        "dogruluk": null
+      },
+      {
+        "aralik": "0.1-0.2",
+        "n": 0,
+        "ort_guven": null,
+        "dogruluk": null
+      },
+      {
+        "aralik": "0.2-0.3",
+        "n": 4,
+        "ort_guven": 0.242,
+        "dogruluk": 0.0
+      },
+      {
+        "aralik": "0.3-0.4",
+        "n": 36,
+        "ort_guven": 0.359,
+        "dogruluk": 0.139
+      },
+      {
+        "aralik": "0.4-0.5",
+        "n": 95,
+        "ort_guven": 0.455,
+        "dogruluk": 0.347
+      },
+      {
+        "aralik": "0.5-0.6",
+        "n": 162,
+        "ort_guven": 0.555,
+        "dogruluk": 0.42
+      },
+      {
+        "aralik": "0.6-0.7",
+        "n": 251,
+        "ort_guven": 0.651,
+        "dogruluk": 0.554
+      },
+      {
+        "aralik": "0.7-0.8",
+        "n": 356,
+        "ort_guven": 0.749,
+        "dogruluk": 0.638
+      },
+      {
+        "aralik": "0.8-0.9",
+        "n": 431,
+        "ort_guven": 0.852,
+        "dogruluk": 0.71
+      },
+      {
+        "aralik": "0.9-1.0",
+        "n": 563,
+        "ort_guven": 0.958,
+        "dogruluk": 0.813
+      }
+    ]
+  }
+}

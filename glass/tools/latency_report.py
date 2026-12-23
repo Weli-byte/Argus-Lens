@@ -146,7 +146,7 @@ def main() -> None:
     md = [
         "# Sprint 1 gecikme raporu", "",
         f"- Fotoğraf sayısı: {summary['n']} (ilk istek ısınma, dahil değil)",
-        f"- Ölçüm yolu: bilgisayar -> /glasses/describe -> cevap" + (" -> relay -> gözlük istemcisi" if args.relay else ""),
+        "- Ölçüm yolu: bilgisayar -> /glasses/describe -> cevap" + (" -> relay -> gözlük istemcisi" if args.relay else ""),
         "", "| Ölçü | p50 (ms) | p95 (ms) |", "|---|---|---|",
         f"| Toplam (hedef p50 <= 3000) | {summary['total_p50_ms']} | {summary['total_p95_ms']} |",
         f"| HTTP gidiş-dönüş | {summary['http_p50_ms']} | {summary['http_p95_ms']} |",

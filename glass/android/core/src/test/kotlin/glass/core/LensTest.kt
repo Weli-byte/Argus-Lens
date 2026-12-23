@@ -65,10 +65,21 @@ class NoDiskWriteSourceTest {
         "MediaStore.Images.Media.insert", "cacheDir", "filesDir", "externalCacheDir", "getExternalFilesDir",
     )
 
+    /** Tek istisna: anonim pilot özeti (yalnızca sayılar, SPEC Sprint 8-1). Bu dosya görüntü/ses türü taşıyamaz. */
+    private val pilotExport = "PilotExport.kt"
+    private val mediaTypes = listOf("Bitmap", "ByteArray", "jpeg", "Jpeg", "JPEG", "wav", "Wav", "audio", "Audio", "Image", "frame", "Frame")
+
+    @Test fun pilotExportOnlyWritesText() {
+        val f = File("../app/src/main/java/glass/app/$pilotExport")
+        assertTrue(f.isFile, "pilot dışa aktarma dosyası bulunamadı")
+        val hits = f.readLines().mapIndexedNotNull { i, line -> mediaTypes.firstOrNull { line.contains(it) }?.let { "${i + 1}: $it" } }
+        assertTrue(hits.isEmpty(), "Pilot dosyasında görüntü/ses türü: $hits")
+    }
+
     @Test fun appSourceHasNoFrameDiskWrites() {
         val src = File("../app/src/main")
         assertTrue(src.isDirectory, "app kaynağı bulunamadı: ${src.absolutePath}")
-        val hits = src.walkTopDown().filter { it.isFile && it.extension == "kt" }.flatMap { f ->
+        val hits = src.walkTopDown().filter { it.isFile && it.extension == "kt" && it.name != pilotExport }.flatMap { f ->
             f.readLines().mapIndexedNotNull { i, line ->
                 forbidden.firstOrNull { line.contains(it) }?.let { "${f.name}:${i + 1}: $it" }
             }

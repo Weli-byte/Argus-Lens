@@ -86,7 +86,7 @@ object TimeText {
     fun range(start: String, end: String): String {
         val a = parse(start); val b = parse(end)
         if (a == null || b == null) return "$start – $end"
-        return a.format(day) + " – " + if (a.toLocalDate() == b.toLocalDate()) b.format(hm) else b.format(day)
+        return a.format(day) + " – " + if (a.toLocalDate().isEqual(b.toLocalDate())) b.format(hm) else b.format(day)
     }
 }
 

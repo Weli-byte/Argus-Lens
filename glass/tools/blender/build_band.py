@@ -29,7 +29,7 @@ def ellipse(theta, grow=0.0):
 def loft_band(n_around=320, n_prof=36):
     """Elips boyunca yuvarlatılmış dikdörtgen kesit; UV: u çevre, v genişlik (örgü deseni için)."""
     prof = []
-    hw, ht, r = WIDTH / 2, THICK / 2, THICK * 0.48
+    hw, ht = WIDTH / 2, THICK / 2
     for k in range(n_prof):
         t = 2 * math.pi * k / n_prof
         cx, cy = math.cos(t), math.sin(t)
