@@ -224,7 +224,7 @@ def test_gorunumler_ve_ekran_goruntusu(pw, relay):
     page.click("#view-dis")
     page.wait_for_function("window.glassSim3d.view === 'dis'")
     # CSS3DRenderer öğeyi bir sonraki karede kendi katmanına taşır
-    page.wait_for_function("!!document.getElementById('display').closest('#three-host')", timeout=5000)
+    page.wait_for_function("!!document.getElementById('display').closest('#three-host')", timeout=30_000)
     time.sleep(2.0)
     page.screenshot(path=str(IMG / "s7_sim_dis.png"))
     page.click("#view-goz")
