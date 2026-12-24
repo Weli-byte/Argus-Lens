@@ -51,6 +51,24 @@ Telefonda Ayarlar → Argus Lens sunucusu: `http://<bilgisayarın IP'si>:8095`. 
 
 **Sürüş/dikkat senaryosu (S3)**: `cd android && ./gradlew :desk:installDist`, sonra `py -3.14 tools/fake_sensors.py --room KOD` (tarayıcıdaki simülasyonla) ya da `--headless`.
 
+**Gerçek çekirdekli demo (V1, önerilen)**
+
+```bash
+py -3.14 -m glass.server.glasses_api      # (isteğe bağlı) Argus Lens: kamera kareleri için
+cd glass/android && ./gradlew :desk:installDist && cd ../..
+py -3.14 glass/tools/demo_core.py          # relay + 3D simülatör + masaüstü telefon (gerçek glass.core)
+```
+
+Tarayıcıda simülatör açılır. "Kamerayı paylaş" ile kareler gerçek Lens'e gider, kutular gözlüğe döner.
+Terminal tuşları:
+- `m`: mail onay kartı (P = onay; mail istemcinizde taslak açılır, gönderilmez).
+- `1`–`4`: hız 0/8/15/45 km/s (sürüş seviyeleri).
+- `t`: toplantı.
+- `b`/`B`/`k`: bildirim.
+- `q`: çıkış.
+
+`--mailto off` mail istemcisini açmaz.
+
 **Gözlük simülasyonu + relay**
 
 ```bash

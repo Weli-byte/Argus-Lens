@@ -215,3 +215,17 @@ def test_cift_pinch_reddeder_eylem_yok(relay):
         assert not any("executed" in ev for ev in d.lines)
     finally:
         d.close()
+
+
+def test_desk_gozlukten_once_baslarsa_bekler_sonra_baglanir(relay):
+    d = Desk(relay, "E2EWT1")
+    try:
+        time.sleep(3.0)  # oda henüz yok: relay telefonu reddeder
+        assert d.p.poll() is None, "desk oda yokken kapanmamalı"
+        g = Glasses(relay, "E2EWT1")
+        try:
+            g.wait_for(lambda m: m.get("type") == "event" and m.get("name") in ("peer_joined", "paired"), 20)
+        finally:
+            g.close()
+    finally:
+        d.close()

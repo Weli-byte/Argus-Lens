@@ -19,7 +19,8 @@ cd glass/android && ./core/run_tests.sh        # çekirdek (GLASS_CORE_ONLY=1, S
 cd glass/android && ./gradlew assembleDebug    # SDK: local.properties sdk.dir
 cd glass/relay && .venv/Scripts/python -m pytest -q tests
 cd glass && ./run_demo.sh                      # relay + simülasyon :8765
-python glass/tools/fake_phone.py --room KOD    # sahte telefon
+py -3.14 glass/tools/demo_core.py               # V1: gerçek çekirdekli demo (relay + sim3d + desk; Lens açıksa kullanır)
+python glass/tools/fake_phone.py --room KOD    # sahte telefon (yalnızca eski testler)
 py -3.14 -m glass.server.glasses_api           # görü sunucusu :8095 (depo kökünden; torch+CUDA Python 3.14'te)
 py -3.14 -m pytest -q glass/server/tests       # görü testleri (GLASS_REAL_MODEL=1 gerçek model)
 ```
@@ -44,3 +45,4 @@ Bu makinede: JDK 21 `C:\Users\weli1\AppData\Local\Programs\Eclipse Adoptium\jdk-
 - S7: `Input.kt` (`InputSource`, `FakeInputSource`), `GlassEngine.bindInput`/`consentPending`/`onFrame`; `ConsentManager` ilk `consentPinchGuardMs` (600) içindeki pinch'i yok sayar (testlerde pinch'ten önce saati +600 ms ilerlet). `GlassesRuntime.nav/select` + `Screen.Consent.focus` (gerçek gözlük `Back` göndermiyor; ret = Nav + Select). `FrameMsg` (gözlük -> telefon kamera karesi; relay 256 KB, 2 kare/sn). App: `VolumeKeyInputSource` (ayarda "Ses tuşlarıyla onay"). Ayarlarda gözlük modu radyo düğmesine dokunulmalı (yazı tıklanmaz).
 - S7 web: `web/sim3d.html` + `web/sim3d/*.js` (Three.js r188 yerel kopya `web/vendor/three`, importmap), modeller `web/assets/*.glb` (Blender betikleri `tools/blender/`, Blender 5.3: `C:\Program Files\Blender Foundation\Blender 5.3\blender.exe -b --factory-startup -P ...`). Duman testi `py -3.14 -m pytest -q glass/tools/sim3d_smoke.py` (Chromium `--force_high_performance_gpu` ile RTX 4070; yoksa Intel iGPU ~20 fps).
 - S8: `PilotMetrics.kt` (anonim özet; `AuditEntry.value` = CONSENT için kart göründü → karar ms), app `PilotExport.kt` (diske yazan TEK dosya; `NoDiskWriteSourceTest` istisnası, içinde görüntü/ses türü yasak), Ayarlar'da sahte bileklik (`DatTransport.mockBand`, MockInputKit). `RadioRow` (satırın tamamı tıklanır; emülatörde kaydırmayı x=1060'tan yap). `tools/calibration.py` (COCO, ~/.cache/glass/coco), `tools/tests` (CI: s3-scenario işi). `fake_sensors --headless` masaüstü telefonu öğlen saat diliminde çalıştırır. Belgeler: PILOT, PILOT_RAPORU, GIZLILIK, BENZERLER, SUNUM, KALIBRASYON, S8_RAPOR. Lens sunucusu Whisper için `GLASS_STT_MODEL=C:/Users/weli1/.cache/glass/whisper-large-v3-turbo` ister.
+- V1 (Sim 2): desk `--lens URL` (`LensBridge`, kare bellekte; akış hatası kart değil günlük), `DeskPlatform` (mail = `mailto:` taslak, `--mailto off`), desk oda yoksa gözlüğü bekler. `tools/demo_core.py` + e2e testleri `tools/tests/test_demo_core_e2e.py` (desk derli değilse atlanır). Plan: `docs/SIM2_PLAN.md`, `docs/plans/V1_*.md`.

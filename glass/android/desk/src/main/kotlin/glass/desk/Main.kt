@@ -215,7 +215,25 @@ class WsTransport(
     override var connected = false
         private set
 
-    fun connect() {
+    /**
+     * Oda gözlük bağlanınca oluşur; telefon önce gelirse relay reddeder (403). Bu durumda gözlüğü bekler
+     * (saniyede bir dener, en fazla [waitMs]). Böylece demo betiği desk'i tarayıcıdan önce başlatabilir.
+     */
+    fun connect(waitMs: Long = 600_000) {
+        val end = System.currentTimeMillis() + waitMs
+        var announced = false
+        while (true) {
+            try {
+                connectOnce(); return
+            } catch (e: Exception) {
+                if (System.currentTimeMillis() > end) throw e
+                if (!announced) { log("""{"waiting":"gözlük bekleniyor"}"""); announced = true }
+                Thread.sleep(1000)
+            }
+        }
+    }
+
+    private fun connectOnce() {
         val buf = StringBuilder()
         ws = HttpClient.newHttpClient().newWebSocketBuilder()
             .buildAsync(URI("$relay/ws?room=$room&role=phone"), object : WebSocket.Listener {
