@@ -178,3 +178,40 @@ def test_kare_lense_gider_kutular_gozluge_doner(relay, fake_lens):
     finally:
         g.close()
         d.close()
+
+
+def _consent_flow(relay: str, room: str, gesture: str) -> Desk:
+    g, d = start(relay, room, "--mailto", "off")
+    try:
+        time.sleep(1.0)
+        d.cmd({"consent": "mail"})
+        c = g.wait_for(lambda m: m.get("type") == "consent", 10)
+        g.send({"type": "event", "name": "consent_shown", "id": c["id"]})
+        time.sleep(0.7)  # ilk 600 ms içindeki pinch sayılmaz
+        g.send({"type": "input", "gesture": gesture})
+        d.wait_line(lambda ev: "audit" in ev and ev["audit"]["kind"] == "CONSENT", 10)
+        time.sleep(0.5)
+    finally:
+        g.close()
+    return d
+
+
+def test_pinch_onayi_mail_taslagi_calistirir(relay):
+    d = _consent_flow(relay, "E2EOK1", "pinch")
+    try:
+        au = d.wait_line(lambda ev: "audit" in ev and ev["audit"]["kind"] == "CONSENT")["audit"]
+        assert au["decision"] == "APPROVED"
+        ex = d.wait_line(lambda ev: ev.get("executed") == "mail_taslagi")
+        assert "detail" in ex
+    finally:
+        d.close()
+
+
+def test_cift_pinch_reddeder_eylem_yok(relay):
+    d = _consent_flow(relay, "E2ENO1", "double_pinch")
+    try:
+        au = d.wait_line(lambda ev: "audit" in ev and ev["audit"]["kind"] == "CONSENT")["audit"]
+        assert au["decision"] == "REJECTED"
+        assert not any("executed" in ev for ev in d.lines)
+    finally:
+        d.close()

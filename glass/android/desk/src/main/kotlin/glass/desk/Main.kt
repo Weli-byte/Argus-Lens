@@ -52,7 +52,7 @@ fun main(args: Array<String>) {
     }
     var readings = SensorReadings(locationSpeedKmh = 0.0, activityInVehicle = false, calendarMeeting = false)
     val engine = loop.submit<GlassEngine> {
-        GlassEngine(transport, { a -> emit("""{"executed":"${a.kind}"}""") }, audit = audit)
+        GlassEngine(transport, DeskPlatform(opts["--mailto"] != "off", ::emit), audit = audit)
     }.get()
     // V1: gözlük kamerası karesi -> Argus Lens (yalnızca bellekte) -> çekirdek -> gözlük
     opts["--lens"]?.let { lensUrl ->
@@ -105,6 +105,34 @@ fun main(args: Array<String>) {
         }.get()
     }
     loop.shutdown()
+}
+
+/**
+ * Masaüstü "telefonun" eylem tarafı. Yalnızca ConsentManager onayından sonra çağrılır (Platform.perform tek yol).
+ * Mail: sistemin varsayılan e-posta istemcisinde TASLAK açılır (mailto:), gönderilmez; telefondaki ACTION_SENDTO'nun karşılığı.
+ */
+class DeskPlatform(private val openMail: Boolean, private val emit: (String) -> Unit) : glass.core.Platform {
+    override fun perform(action: Action) {
+        val detail = when (action) {
+            is Action.DraftEmail -> if (!openMail) "taslak hazır (mail istemcisi kapalı)" else runCatching {
+                check(java.awt.Desktop.isDesktopSupported() && java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.MAIL))
+                java.awt.Desktop.getDesktop().mail(URI(mailtoUri(action)))
+                "mail istemcisinde taslak açıldı"
+            }.getOrElse { "mail istemcisi açılamadı" }
+            is Action.CalendarEvent -> "takvim: ${action.title} ${action.start}"
+            is Action.Note -> "not kaydedildi"
+            else -> "tamam"
+        }
+        val d = Json.encodeToString(kotlinx.serialization.json.JsonPrimitive.serializer(), kotlinx.serialization.json.JsonPrimitive(detail))
+        emit("""{"executed":"${action.kind}","detail":$d}""")
+    }
+}
+
+/** mailto: adresi; konu ve gövde UTF-8 yüzde kodlu ("+" değil "%20"). */
+fun mailtoUri(a: Action.DraftEmail): String {
+    fun enc(s: String) = java.net.URLEncoder.encode(s, Charsets.UTF_8).replace("+", "%20")
+    val body = a.body + (a.attachmentName?.let { "\n\nEk (elle ekle): $it" } ?: "")
+    return "mailto:${a.to}?subject=${enc(a.subject)}&body=${enc(body)}"
 }
 
 /** Plan sağlayıcıları: GLASS_SERVER + GLASS_TOKEN (kişisel sunucu) varsa önce o, sonra GEMINI_API_KEY ile Gemini. */
