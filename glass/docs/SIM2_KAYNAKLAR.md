@@ -65,3 +65,59 @@ C yolu sürer. Görüntüleri kullanıcı bulacak; neyin arandığı `SIM2_GORUN
 - Ücretli stok (Getty, Adobe).
 - Theatre.js stüdyosu (AGPL).
 - Higgsfield (kredi ücretli; yalnızca kullanıcı isterse).
+
+## 6. Kaynak kuralı ve yer bazlı lisans durumu (kullanıcı notu, 2026-12-25)
+
+**Google Sokak Görünümü yalnızca keşif ve rota planlama aracıdır, hiçbir zaman veri kaynağı değildir.**
+- Gezinmek ve koordinat, yön, not almak serbest.
+- Kare, ekran görüntüsü, panorama dikme, geometri çıkarma yasak. Gerekçe: Google Maps Platform şartları 3.2.3 (a) ve (c).
+- Bu belgede ve kodda Street View'dan üretilmiş hiçbir dosya yer almaz.
+
+**Kullanıcı notundaki iki düzeltme:**
+- **Mapillary ve KartaView kapsamı (V0'da ölçüldü, §2):**
+  - Mapillary: tüm Elazığ çevresinde 1 düşük kaliteli dizi.
+  - KartaView: beş noktada 0.
+  - Panoramax: 0.
+  - Bu kaynaklar şu an veri sağlamıyor.
+- **Photorealistic 3D Tiles:**
+  - Doğrudan Google'dan alınırsa kartlı ve faturalı.
+  - Cesium ion Community planı üzerinden 0 $ (yalnızca gösterim, uzaydan iniş için).
+  - Hiçbir durumda eğitim ya da 3D yeniden yapılandırma verisi olmaz.
+
+| Yer | Açık lisanslı malzeme | Lisans | Durum | İzin yolu |
+|---|---|---|---|---|
+| Gazi Caddesi | Commons 9 dağınık fotoğraf; Mapillary/KartaView yok | CC BY-SA (Commons) | **Yetersiz**: splat için örtüşen dizi yok | Elazığ Belediyesi Basın Yayın Müdürlüğü (cadde videoları) |
+| Fırat Üniversitesi | Hiç yok | — | **Açık malzeme yok** | Fırat Üniversitesi Kurumsal İletişim / Basın-Yayın birimi |
+| Elysium Park AVM çevresi | Commons 2 fotoğraf | CC BY-SA | **Açık malzeme yok** | AVM yönetimi (cephe ve tanıtım görüntüleri) |
+| Saat Kulesi meydanı | Konum belirsiz (OSM'de merkezde kayıt yok); merkezde Commons 26 dağınık fotoğraf | CC BY-SA | **Yetersiz**, önce konum | Elazığ Belediyesi Basın Yayın Müdürlüğü |
+| Harput | Commons 184 fotoğraf (kale, cami, sokaklar; farklı yıllar) | Dosya başına CC BY-SA / CC BY, atıf zorunlu | **Aday**: splat denemesi yapılabilir, sonuç riskli | Ek malzeme: Elazığ İl Kültür ve Turizm Müdürlüğü; Ulu Camii ve Arap Baba Türbesi için Vakıflar Bölge Müdürlüğü |
+
+**İzin istenirken her kuruma aynı şey sorulur:**
+1. Hangi görüntüler (bağlantı ya da dosya adı).
+2. Kullanım: kişisel, ticari olmayan bir öğrenci projesinde, görüntülerden 3D model üretmek ve bu modeli bir web demosunda göstermek.
+3. Atıf biçimi.
+4. İznin yazılı (e-posta yeterli) olması.
+
+İzin gelmeyen kaynak eğitime alınmaz.
+
+**İzin e-postası taslağı** (kullanıcı kendi adıyla gönderir; Claude göndermez):
+
+```text
+Konu: Görüntü kullanım izni talebi – öğrenci projesi (3D şehir modeli)
+
+Merhaba,
+
+Elazığ'ı tanıtan, ticari olmayan bir öğrenci projesi geliştiriyorum: şehrin bazı noktalarının
+fotoğraflardan 3D modelini çıkarıp bir web demosunda gösteriyorum. [KURUM]'a ait aşağıdaki
+görüntüleri bu amaçla kullanmak için izninizi rica ediyorum:
+
+- [bağlantı / dosya adı]
+
+Görüntüler yalnızca 3D model üretmek için kullanılacak, ham hâliyle yeniden yayımlanmayacak;
+demoda "Görüntüler: [KURUM] izniyle" atfı yer alacak. Uygun görürseniz bu e-postaya yazılı
+onayınızı rica ederim. Dilerseniz daha yüksek çözünürlüklü ya da kesintisiz çekimleri de
+memnuniyetle kullanırım.
+
+Teşekkürler,
+[Ad Soyad] – [okul/bölüm] – [iletişim]
+```
