@@ -100,7 +100,7 @@ fun main(args: Array<String>) {
             }
             cmd["consent"]?.let { engine.requestAction(Action.DraftEmail("hoca@ornek.edu", "Proje planı", "Plan ektedir.", "plan.pdf")) }
             cmd["detect"]?.let {
-                engine.onLensResponse("""{"objects":[{"name":"Kettle","box":[0.1,0.3,0.2,0.3],"conf":0.91}],"ms":1}""")
+                engine.onLensResponse("""{"objects":[{"name":"vazo","box":[0.1,0.3,0.2,0.3],"conf":0.91}],"ms":1}""")
             }
         }.get()
     }

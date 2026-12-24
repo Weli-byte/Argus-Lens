@@ -6,7 +6,7 @@
       "name": "Mutfak",
       "place": "mutfakta",
       "detections": [
-        { "box": [0.10, 0.30, 0.25, 0.35], "candidates": [{ "name": "Kettle", "conf": 0.91 }] },
+        { "box": [0.10, 0.30, 0.25, 0.35], "candidates": [{ "name": "Su ısıtıcısı", "conf": 0.91 }] },
         { "box": [0.45, 0.50, 0.15, 0.20], "candidates": [{ "name": "Fincan", "conf": 0.78 }] },
         { "box": [0.70, 0.35, 0.15, 0.25], "candidates": [{ "name": "Şişe", "conf": 0.52 }, { "name": "Vazo", "conf": 0.48 }] }
       ]

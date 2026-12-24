@@ -57,7 +57,7 @@ def test_describe_multipart_translates_and_sorts(client):
     assert r.status_code == 200
     body = r.json()
     assert body["ms"] == 12 and body["model"] == "florence2"
-    assert [o["name"] for o in body["objects"]] == ["kettle", "fincan", "fume hood x"]
+    assert [o["name"] for o in body["objects"]] == ["su ısıtıcısı", "fincan", "fume hood x"]
     assert body["objects"][1] == {"name": "fincan", "name_en": "cup", "translated": True, "box": [0.4, 0.5, 0.1, 0.1], "conf": 0.78}
     assert body["objects"][2]["translated"] is False
 
