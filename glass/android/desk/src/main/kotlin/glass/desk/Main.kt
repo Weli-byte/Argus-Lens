@@ -54,6 +54,15 @@ fun main(args: Array<String>) {
     val engine = loop.submit<GlassEngine> {
         GlassEngine(transport, { a -> emit("""{"executed":"${a.kind}"}""") }, audit = audit)
     }.get()
+    // V1: gözlük kamerası karesi -> Argus Lens (yalnızca bellekte) -> çekirdek -> gözlük
+    opts["--lens"]?.let { lensUrl ->
+        val bridge = LensBridge(lensUrl, emit = ::emit) { body -> loop.submit { engine.onLensResponse(body) } }
+        loop.submit {
+            engine.onFrame = { f ->
+                runCatching { java.util.Base64.getMimeDecoder().decode(f.jpegB64) }.getOrNull()?.let { bridge.submit(it) }
+            }
+        }.get()
+    }
     transport.connect()
     loop.scheduleAtFixedRate({ runCatching { engine.tick() } }, 500, 500, TimeUnit.MILLISECONDS)
 
@@ -123,6 +132,46 @@ class JavaHttpPort : glass.core.HttpPort {
         val r = try { client.send(b.build(), java.net.http.HttpResponse.BodyHandlers.ofString()) }
         catch (e: java.net.http.HttpTimeoutException) { throw java.net.SocketTimeoutException() }
         return glass.core.HttpResponse(r.statusCode(), r.body())
+    }
+}
+
+/**
+ * Kareyi Argus Lens'e (`POST {url}/glasses/describe`, image/jpeg) gönderir. Kare yalnızca bellekte tutulur,
+ * içeriği günlüğe yazılmaz. Meşgulken gelen kare atlanır (en fazla bir istek).
+ */
+class LensBridge(
+    url: String,
+    private val emit: (String) -> Unit,
+    private val onResult: (String?) -> Unit,
+) {
+    private val endpoint = url.trimEnd('/') + "/glasses/describe"
+    private val client = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
+        .connectTimeout(java.time.Duration.ofSeconds(3)).build()
+    private val busy = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    fun submit(jpeg: ByteArray): Boolean {
+        if (!busy.compareAndSet(false, true)) return false
+        val req = java.net.http.HttpRequest.newBuilder(URI(endpoint)).timeout(java.time.Duration.ofSeconds(6))
+            .header("Content-Type", "image/jpeg")
+            .POST(java.net.http.HttpRequest.BodyPublishers.ofByteArray(jpeg)).build()
+        val t0 = System.nanoTime()
+        client.sendAsync(req, java.net.http.HttpResponse.BodyHandlers.ofString()).whenComplete { r, err ->
+            val ms = (System.nanoTime() - t0) / 1_000_000
+            try {
+                if (err != null || r == null || r.statusCode() != 200) {
+                    val why = err?.javaClass?.simpleName ?: "HTTP ${r?.statusCode()}"
+                    // Akış karesi: her hatada "Görü alınamadı" kartı göstermek ekranı doldurur; yalnızca günlüğe yaz.
+                    emit("""{"lens":{"error":"$why"}}""")
+                } else {
+                    val n = Regex("\"name\"").findAll(r.body()).count()
+                    emit("""{"lens":{"ms":$ms,"n":$n}}""")
+                    onResult(r.body())
+                }
+            } finally {
+                busy.set(false)
+            }
+        }
+        return true
     }
 }
 
